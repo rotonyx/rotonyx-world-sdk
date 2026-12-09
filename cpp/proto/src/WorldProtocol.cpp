@@ -110,7 +110,7 @@ std::size_t EntitySpec::joint_count() const {
     return n;
 }
 
-// ---- конверт ----
+// ---- envelope ----
 
 Envelope parse_message(std::string_view text, const Limits& limits) {
     if (text.size() > limits.max_message_bytes)
@@ -143,7 +143,7 @@ json result_message(std::uint64_t re, json fields) {
     return j;
 }
 
-// ---- начало сессии ----
+// ---- session start ----
 
 Hello hello_from_json(const json& j) {
     Hello h;
@@ -235,7 +235,7 @@ json to_json(const Welcome& w, std::optional<std::uint64_t> re) {
     return j;
 }
 
-// ---- объекты ----
+// ---- entities ----
 
 Pose pose_from_json(const json& j) {
     if (!j.is_object()) fail("bad_message", "pose is an object {pos, quat}");
@@ -244,7 +244,7 @@ Pose pose_from_json(const json& j) {
 
 json to_json(const Pose& p) { return {{"pos", vec(p.pos)}, {"quat", quat(p.quat)}}; }
 
-// Модель объекта или узла (урок 96: у узла может быть своя — машинка из примитивов на колёсных узлах).
+// Model of an entity or of a node (a node may have its own: a car of primitives on wheel nodes).
 Model model_from_json(const json& m, const std::string& where) {
     Model r;
     if (!m.is_object()) fail("bad_message", where + " is an object");
@@ -350,7 +350,7 @@ EntitySpec entity_from_json(const json& j, const Limits& limits) {
             eff.type = str(fx, "type", true);
             eff.params = fx;
             eff.params.erase("type");
-            if (eff.type == "interference") interference_from_json(eff.params);  // уровень 0…1, сигнал analog/digital
+            if (eff.type == "interference") interference_from_json(eff.params);  // level 0…1, signal analog/digital
             cam.effects.push_back(std::move(eff));
         }
         e.cameras.push_back(std::move(cam));
@@ -387,7 +387,7 @@ EntitySpec entity_from_json(const json& j, const Limits& limits) {
         } else {
             fail("bad_message", "physics is a mode name or {mode, friction, restitution}");
         }
-        if (p.mode == PhysicsMode::server) {   // сервер должен знать, чем тело сталкивается и сколько весит
+        if (p.mode == PhysicsMode::server) {   // the server must know what the body collides with and how heavy it is
             if (!e.solid.is_object() || !e.solid.contains("convexes") || !e.solid["convexes"].is_array() ||
                 e.solid["convexes"].empty())
                 fail("bad_message", "physics server needs a solid with convexes");
@@ -469,7 +469,7 @@ SpawnItem spawn_item_from_json(const json& j, const Limits& limits) {
     return item;
 }
 
-// ---- ввод ----
+// ---- input ----
 
 InputEvent input_from_json(const json& j) {
     InputEvent e;
@@ -497,9 +497,9 @@ json to_json(const InputEvent& e) {
     return j;
 }
 
-// ---- кадр поз ----
-// Числа пишутся побайтно в little-endian: формат не зависит от машины и компилятора (никаких memcpy структур —
-// выравнивание и порядок байт у разных платформ разные).
+// ---- pose frame ----
+// Numbers are written byte by byte in little-endian: the format does not depend on the machine or compiler (no
+// memcpy of structs — alignment and byte order differ between platforms).
 
 namespace {
 
@@ -602,7 +602,7 @@ PoseFrame decode_pose_frame(std::string_view bytes, const Limits& limits) {
     return f;
 }
 
-// --- Помехи камеры (урок 98) ---
+// --- Camera interference ---
 
 Interference interference_from_json(const json& params, const Interference& base) {
     if (!params.is_object()) fail("bad_message", "interference parameters are an object {level, signal}");
@@ -624,7 +624,7 @@ json to_json(const Interference& v) {
     return {{"level", v.level}, {"signal", v.signal == Interference::Signal::digital ? "digital" : "analog"}};
 }
 
-// ---- v2: мир кусками ----
+// ---- v2: the world in chunks ----
 
 namespace {
 
@@ -650,7 +650,7 @@ ChunkKey key_from_json(const json& j) {
         if (!v.is_number_integer()) fail("bad_message", "chunk key holds integers");
     const auto level = j[0].get<std::int64_t>(), i = j[1].get<std::int64_t>(), jj = j[2].get<std::int64_t>();
     if (level < 0 || level > 1) fail("bad_message", "chunk level is 0 or 1");
-    constexpr std::int64_t kMax = 1 << 20;   // ±1 млн км — с запасом; больше — ошибка, а не переполнение
+    constexpr std::int64_t kMax = 1 << 20;   // ±1 million km with margin; beyond is an error, not an overflow
     if (i < -kMax || i > kMax || jj < -kMax || jj > kMax) fail("bad_message", "chunk index out of range");
     return {static_cast<std::uint8_t>(level), static_cast<std::int32_t>(i), static_cast<std::int32_t>(jj)};
 }
@@ -792,7 +792,7 @@ Chunk decode_chunk(std::string_view bytes, const Limits& limits) {
     return c;
 }
 
-// ---- v2: физика тел на сервере ----
+// ---- v2: bodies the server moves ----
 
 Force force_from_json(const json& j) {
     Force v;

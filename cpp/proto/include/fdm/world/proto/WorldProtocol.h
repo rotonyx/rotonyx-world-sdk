@@ -10,28 +10,28 @@
 
 #include <nlohmann/json.hpp>
 
-// Протокол Rotonyx World v1 (урок 87, docs/world-protocol.md): как участники (вьюер, физика, скрипты) говорят с хостом
-// мира. Эта библиотека — общий контракт для всех сторон: хоста, вьюера, драйвера Rotonyx, Python SDK. Поэтому она не
-// знает движка (ни fdm_core, ни fdm_world) — только JSON и байты. Всё, что приходит из сети, проверяется здесь строго:
-// неверное сообщение — ProtocolError с кодом из протокола, а не тихое значение по умолчанию.
+// Rotonyx World protocol (docs/protocol.md): how participants (viewers, physics, scripts) talk to a world server.
+// This library is the shared contract of all sides: server, viewer, the flight engine's driver, the Python SDK. So it
+// knows no engine and no world code — only JSON and bytes. Everything that comes from the network is checked strictly:
+// a wrong message is a ProtocolError with the protocol's error code, never a silent default.
 namespace fdm::wp {
 
 inline constexpr std::string_view kProtocol = "rotonyx/world";
 inline constexpr std::string_view kEntityFormat = "rotonyx/entity";
-// Версия 2 (мир v3, урок 101): мир кусками от сервера, физика тел на сервере. Всё новое — новые сообщения и
-// необязательные поля, поэтому сервер v2 принимает участников v1 (они просто не просят чанков).
+// Version 2: the world in chunks from the server, bodies moved by the server. Everything new is new messages and
+// optional fields, so a version 2 server accepts version 1 participants (they simply never ask for chunks).
 inline constexpr int kVersion = 2;
 inline constexpr int kMinVersion = 1;
-inline constexpr std::uint16_t kPoseVersion = 1;   // у кадра поз своя версия: он не менялся
+inline constexpr std::uint16_t kPoseVersion = 1;   // pose frames have their own version: the frame did not change
 inline constexpr std::uint16_t kDefaultPort = 9110;
 
 using json = nlohmann::json;
-using EntityId = std::uint32_t;       // 0 — «нет объекта» (режим наблюдателя)
+using EntityId = std::uint32_t;       // 0 = no entity (observer mode)
 using ParticipantId = std::uint64_t;
 using Vec3d = std::array<double, 3>;
-using Quat = std::array<double, 4>;   // w, x, y, z: тело FRD -> NED
+using Quat = std::array<double, 4>;   // w, x, y, z: body FRD -> NED
 
-// Ошибка протокола: code — один из кодов раздела 3 (bad_message, limit, bad_pose …), его же получит отправитель.
+// Protocol error: code is one of the codes of section 3 (bad_message, limit, bad_pose …); the sender gets the same code.
 struct ProtocolError : std::runtime_error {
     std::string code;
     ProtocolError(std::string c, const std::string& what) : std::runtime_error(what), code(std::move(c)) {}
@@ -42,51 +42,51 @@ std::string_view role_name(Role r);
 
 struct Limits {
     std::uint32_t max_entities = 10000;
-    std::uint32_t max_message_bytes = 4u << 20;  // 4 МБ
-    std::uint32_t max_joints = 64;               // на объект
-    std::uint32_t max_cameras = 16;              // на объект
+    std::uint32_t max_message_bytes = 4u << 20;  // 4 MB
+    std::uint32_t max_joints = 64;               // per entity
+    std::uint32_t max_cameras = 16;              // per entity
     double max_pose_rate_hz = 120.0;
 };
 
 struct GeoOrigin {
-    double lat = 0.0, lon = 0.0;  // градусы
-    double alt = 0.0;             // м над уровнем моря
+    double lat = 0.0, lon = 0.0;  // degrees
+    double alt = 0.0;             // m above sea level
 };
 
 struct Weather {
     double qnh_hpa = 1013.25, temperature_c = 15.0;
-    double wind_mps = 0.0, wind_from_deg = 0.0;  // средний ветер на 10 м над землёй
-    double turbulence = 0.0;                     // уровень; порывы каждая физика считает сама
+    double wind_mps = 0.0, wind_from_deg = 0.0;  // mean wind 10 m above the ground
+    double turbulence = 0.0;                     // level; gusts are computed by each physics participant itself
 };
 
-// Откуда данные мира и на каких условиях (v2): вьюер обязан показывать text.
+// Where the world's data comes from and on what terms (v2): a viewer must show text.
 struct Credit {
     std::string layer;              // elevation, landcover, map, buildings, power …
     std::string text;               // «© OpenStreetMap contributors»
     std::string license;            // ODbL-1.0, CC-BY-4.0 …
 };
 
-// Сетка чанков сессии (v2, раздел 4 world-v3.md): углы на кратных size_m от начала сессии, ключ (уровень, i север, j восток).
+// The session's chunk grid (v2): corners on multiples of size_m from the session origin, key (level, i north, j east).
 struct ChunkGrid {
-    double size_m = 1000.0;         // уровень 0: всё, что есть
-    double far_size_m = 4000.0;     // уровень 1: грубый рельеф и классы для горизонта
+    double size_m = 1000.0;         // level 0: everything
+    double far_size_m = 4000.0;     // level 1: coarse terrain and classes for the horizon
 };
 
-struct Spawn {                      // где стоит вьюер, пока его сценарий не увёл камеру
-    double n = 0.0, e = 0.0;        // м NED от начала сессии
-    double agl_m = 2.0;             // м над землёй (высоту земли вьюер знает из чанка)
-    double yaw_deg = 0.0;           // куда смотрит, от севера по часовой
+struct Spawn {                      // where a viewer stands until its script moves the camera
+    double n = 0.0, e = 0.0;        // m NED from the session origin
+    double agl_m = 2.0;             // m above the ground (the viewer knows the ground from the chunk)
+    double yaw_deg = 0.0;           // heading, from north clockwise
 };
 
-enum class PhysicsMode { static_, server, owner };  // кто двигает объект (раздел 4.3 протокола)
+enum class PhysicsMode { static_, server, owner };  // who moves an entity (protocol section 10)
 std::string_view physics_name(PhysicsMode m);
 
 struct SessionInfo {
     std::string id;
     GeoOrigin origin;
-    double time = 0.0;              // с сессии
-    std::uint64_t world_seed = 0;   // расстановка и движение (деревья, дома, трафик)
-    std::string data_version;       // набор открытых данных: тот же сид + та же версия = тот же мир
+    double time = 0.0;              // session s
+    std::uint64_t world_seed = 0;   // placement and motion (trees, houses, traffic)
+    std::string data_version;       // open data set: same seed + same version = same world
     Weather weather;
     // v2:
     Spawn spawn;
@@ -98,7 +98,7 @@ struct Hello {
     std::string name;
     std::vector<Role> roles;
     int version = kVersion;
-    PhysicsMode physics = PhysicsMode::owner;  // v2: режим объектов, которые не сказали свой
+    PhysicsMode physics = PhysicsMode::owner;  // v2: mode of entities that do not name their own
 };
 
 struct Welcome {
@@ -108,78 +108,78 @@ struct Welcome {
 };
 
 struct Pose {
-    Vec3d pos{};                  // м NED от начала сессии
+    Vec3d pos{};                  // m NED from the session origin
     Quat quat{1.0, 0.0, 0.0, 0.0};
 };
 
 struct Joint {
-    enum class Type { fixed, hinge, slider, spin };  // значение: —, угол рад, м, скорость рад/с
+    enum class Type { fixed, hinge, slider, spin };  // value: —, angle rad, m, rate rad/s
     Type type = Type::fixed;
     Vec3d axis{0.0, 0.0, 1.0};
 };
 
 struct Model {
-    enum class Kind { none, gltf, primitive, parts }; // none — невидимый объект (например, только камера)
+    enum class Kind { none, gltf, primitive, parts }; // none = an invisible entity (e.g. only a camera)
     Kind kind = Kind::none;
-    std::string gltf;             // URL или asset:<sha256>
+    std::string gltf;             // URL or asset:<sha256>
     std::string shape;            // primitive: box, sphere, cylinder, capsule
     Vec3d size{1.0, 1.0, 1.0};
     std::string color = "#808080";
-    json parts = json::array();   // части rotonyx/aircraft
-    json library;                 // parts: где взять меши {local_path, url}; null — нет
+    json parts = json::array();   // rotonyx/aircraft parts
+    json library;                 // parts: where the meshes are {local_path, url}; null = none
 };
 
 struct Node {
-    std::string name, parent;     // parent пусто — корень объекта
+    std::string name, parent;     // empty parent = the entity root
     Vec3d pos{};
     Quat quat{1.0, 0.0, 0.0, 0.0};
     Joint joint;
-    Model model;                  // своя модель узла (урок 96); none — просто рамка
+    Model model;                  // the node's own model; none = just a frame
 };
 
 struct Effect {
     std::string type;             // lens, interference, thermal, night, noise …
-    json params = json::object(); // всё, кроме type
+    json params = json::object(); // everything except type
 };
 
 struct Camera {
-    std::string name, node;       // node пусто — корень
+    std::string name, node;       // empty node = the root
     Vec3d pos{};
-    Quat quat{1.0, 0.0, 0.0, 0.0};// камера смотрит вдоль +X (FRD)
-    double fov_deg = 60.0;        // по вертикали
-    double near = 0.05, far = 0.0;// м; far 0 — как решит вьюер
+    Quat quat{1.0, 0.0, 0.0, 0.0};// the camera looks along +X (FRD)
+    double fov_deg = 60.0;        // vertical
+    double near = 0.05, far = 0.0;// m; far 0 = up to the viewer
     std::vector<Effect> effects;
-    bool capture_mouse = false;   // вид из этой камеры забирает мышь (как в шутерах), её движение — хозяину (урок 96)
+    bool capture_mouse = false;   // looking through it takes the mouse (like a shooter); its movement goes to the owner
 };
 
 struct InputBinding {
     std::string action, label;
-    std::string key;              // ровно одно из key / axis
+    std::string key;              // exactly one of key / axis
     std::string axis;
 };
 
-// Кто двигает объект и как он отскакивает (v2). Нет поля — режим из hello участника.
+// Who moves the entity and how it bounces (v2). No field: the mode from the participant's hello.
 struct Physics {
     PhysicsMode mode = PhysicsMode::owner;
-    double friction = 0.6;        // Кулон, μ
-    double restitution = 0.2;     // 0 — не отскакивает … 1 — упруго
+    double friction = 0.6;        // Coulomb, μ
+    double restitution = 0.2;     // 0 = no bounce … 1 = elastic
 };
 
 struct EntitySpec {
     std::string name, kind;
-    std::optional<std::string> label; // подпись над объектом во вьюере (урок 96); нет — имя, "" — без подписи
+    std::optional<std::string> label; // label over the entity in viewers; none = the name, "" = no label
     Model model;
     std::vector<Node> nodes;
     std::vector<Camera> cameras;
     std::vector<InputBinding> inputs;
-    json solid;                   // формат solids ссылки для игр; null — не твёрдый
+    json solid;                   // the solids shape format; null = not solid
     std::optional<Pose> pose;
     bool persist = false;
-    std::optional<Physics> physics;   // v2; server требует solid с convexes и mass_kg
-    std::size_t joint_count() const;  // узлы с суставом (не fixed) — столько значений в кадре поз
+    std::optional<Physics> physics;   // v2; server needs a solid with convexes and mass_kg
+    std::size_t joint_count() const;  // nodes with a joint (not fixed) = values in a pose frame
 };
 
-// Элемент spawn: полное описание или копия шаблона.
+// A spawn item: a full description or a template copy.
 struct SpawnItem {
     std::optional<EntitySpec> spec;
     std::string template_name, name;
@@ -190,12 +190,12 @@ struct InputEvent {
     enum class State { press, release, repeat };
     EntityId entity_id = 0;
     ParticipantId viewer = 0;
-    std::string action, key, axis;  // ровно одно
+    std::string action, key, axis;  // exactly one
     State state = State::press;
     double value = 0.0;
 };
 
-// Конверт любого текстового сообщения: тип, номер запроса, номер ответа, всё сообщение.
+// Envelope of any text message: type, request id, answer id, the whole message.
 struct Envelope {
     std::string type;
     std::optional<std::uint64_t> id, re;
@@ -218,26 +218,26 @@ json to_json(const InputEvent& e);
 Pose pose_from_json(const json& j);
 json to_json(const Pose& p);
 
-// Помехи на картинке камеры (урок 98) — эффект камеры "interference". Камера объявляет его в своём стеке effects
-// (у камеры без него помех не бывает: оператор в машине, обычная камера), уровень меняет владелец объекта сообщением
-// effect (он знает свой радиолинк), вьюер только рисует. Неверные значения — bad_message, не «как-нибудь».
+// Picture noise of a camera — camera effect "interference". A camera declares it in its effects stack (a camera
+// without it never gets noise: a driver's view, a CCTV camera); the entity's owner sets the level with the effect
+// message (it knows its radio link); the viewer only draws. Bad values are bad_message, never "somehow".
 struct Interference {
-    enum class Signal { analog, digital };  // аналог: снег и срыв строк; цифра: картинка рассыпается блоками
-    double level = 0.0;                     // 0 — чистая картинка … 1 — картинки нет
+    enum class Signal { analog, digital };  // analog: snow and torn lines; digital: the picture breaks into blocks
+    double level = 0.0;                     // 0 = clean picture … 1 = no picture
     Signal signal = Signal::analog;
 };
-// Параметры эффекта (всё, кроме type): {level?, signal?}; чего нет — из base.
+// Effect parameters (everything except type): {level?, signal?}; missing ones come from base.
 Interference interference_from_json(const json& params, const Interference& base = {});
-json to_json(const Interference& v);  // {level, signal} — без type
+json to_json(const Interference& v);  // {level, signal} without type
 
-// Двоичный кадр поз (раздел 6): позы многих объектов одного владельца в один момент.
-inline constexpr std::uint32_t kPoseMagic = 0x50575452;  // 'RTWP' в little-endian
+// Binary pose frame (section 6): poses of many entities of one owner at one moment.
+inline constexpr std::uint32_t kPoseMagic = 0x50575452;  // 'RTWP' in little-endian
 inline constexpr std::size_t kPoseHeaderBytes = 16;
 struct PoseEntry {
     EntityId entity_id = 0;
     Pose pose;
-    std::optional<std::array<float, 3>> vel;   // м/с NED
-    std::optional<std::array<float, 3>> rate;  // рад/с FRD
+    std::optional<std::array<float, 3>> vel;   // m/s NED
+    std::optional<std::array<float, 3>> rate;  // rad/s FRD
     std::vector<float> joints;
 };
 struct PoseFrame {
@@ -247,28 +247,28 @@ struct PoseFrame {
 std::string encode_pose_frame(const PoseFrame& f);
 PoseFrame decode_pose_frame(std::string_view bytes, const Limits& limits = {});
 
-// ---- v2: мир кусками (раздел 9 протокола) ----
+// ---- v2: the world in chunks (protocol section 9) ----
 
-// Где участнику нужен мир: камера вьюера (физику сервер берёт из поз её объектов сам).
+// Where a participant needs the world: a viewer's camera (physics participants are followed by their entities' poses).
 struct Interest {
-    Vec3d pos{};                  // м NED
-    double radius = 2000.0;       // м: чанки уровня 0
-    double far_radius = 0.0;      // м: чанки уровня 1 (0 — не нужны)
+    Vec3d pos{};                  // m NED
+    double radius = 2000.0;       // m: level 0 chunks
+    double far_radius = 0.0;      // m: level 1 chunks (0 = not needed)
 };
 Interest interest_from_json(const json& j);
 json to_json(const Interest& v);
 
 struct ChunkKey {
-    std::uint8_t level = 0;       // 0 — 1 км, 1 — 4 км (размеры — ChunkGrid сессии)
-    std::int32_t i = 0, j = 0;    // номер по северу и востоку: чанк от (i·size, j·size) до ((i+1)·size, (j+1)·size)
+    std::uint8_t level = 0;       // 0 = 1 km, 1 = 4 km (sizes from the session's ChunkGrid)
+    std::int32_t i = 0, j = 0;    // north and east index: the chunk spans (i·size, j·size) to ((i+1)·size, (j+1)·size)
     auto operator<=>(const ChunkKey&) const = default;
 };
-using ChunkHash = std::array<std::uint8_t, 16>;  // содержимое чанка; одинаковый хеш — одинаковые байты
+using ChunkHash = std::array<std::uint8_t, 16>;  // chunk content; equal hash = equal bytes
 std::string hash_hex(const ChunkHash& h);
-ChunkHash hash_from_hex(std::string_view hex);   // bad_message, если не 32 шестнадцатеричных знака
+ChunkHash hash_from_hex(std::string_view hex);   // bad_message unless 32 hex digits
 
-// Сервер -> участник: какие чанки есть вокруг области интереса и их хеши. Участник берёт из своего кэша, что есть,
-// остальное просит want.
+// Server -> participant: the chunks around the interest and their hashes. The participant takes what its cache has
+// and asks for the rest with want.
 struct ChunkIndex {
     struct Item { ChunkKey key; ChunkHash hash{}; std::uint32_t bytes = 0; };
     std::vector<Item> chunks;
@@ -276,15 +276,15 @@ struct ChunkIndex {
 ChunkIndex chunk_index_from_json(const json& j);
 json to_json(const ChunkIndex& v);
 
-struct Want {                     // участник -> сервер: пришли эти чанки (≤ 256 за раз)
+struct Want {                     // participant -> server: send these chunks (≤ 256 at a time)
     std::vector<ChunkHash> hashes;
 };
 inline constexpr std::size_t kMaxWant = 256;
 Want want_from_json(const json& j);
 json to_json(const Want& v);
 
-// Двоичный кадр чанка 'RTWC': ключ, хеш, разделы. Содержимое разделов протокол не разбирает (их формат —
-// world-v3.md / docs/world-data.md, разбор — fdm_world): так библиотека протокола остаётся без движка и без zlib.
+// Binary chunk frame 'RTWC': key, hash, sections. The protocol does not parse section contents (their layouts are
+// in docs/protocol.md, parsed by the world code): so this library stays free of engine code and zlib.
 inline constexpr std::uint32_t kChunkMagic = 0x43575452;  // 'RTWC'
 inline constexpr std::uint16_t kChunkVersion = 1;
 inline constexpr std::size_t kChunkHeaderBytes = 40;
@@ -296,8 +296,8 @@ constexpr std::uint32_t fourcc(const char (&s)[5]) {
 }
 struct ChunkSection {
     std::uint32_t tag = 0;        // fourcc: 'HGT ', 'CLS ', 'LINE', 'AREA', 'BLDG', 'HOUS', 'PROP', 'POWR', 'STRC'
-    std::uint16_t flags = 0;      // бит 0: deflate (zlib)
-    std::uint16_t format = 1;     // версия раздела
+    std::uint16_t flags = 0;      // bit 0: deflate (zlib)
+    std::uint16_t format = 1;     // section layout version
     std::string bytes;
 };
 struct Chunk {
@@ -310,14 +310,14 @@ struct Chunk {
 std::string encode_chunk(const Chunk& c);
 Chunk decode_chunk(std::string_view bytes, const Limits& limits = {});
 
-// ---- v2: физика тел на сервере (раздел 4.3 протокола) ----
+// ---- v2: bodies the server moves (protocol section 10) ----
 
-// Владелец -> сервер, только для объектов в режиме server. Сила держится hold_s секунд (или до следующей force).
+// Owner -> server, only for entities in server mode. A force holds for hold_s seconds (or until the next force).
 struct Force {
     EntityId entity_id = 0;
-    Vec3d force{};                // Н, NED
-    Vec3d torque{};               // Н·м, NED
-    std::optional<Vec3d> at;      // точка приложения, м NED; нет — центр масс
+    Vec3d force{};                // N, NED
+    Vec3d torque{};               // N·m, NED
+    std::optional<Vec3d> at;      // point of application, m NED; none = centre of mass
     double hold_s = 0.1;          // 0 < hold_s ≤ 5
 };
 Force force_from_json(const json& j);
@@ -325,28 +325,28 @@ json to_json(const Force& v);
 
 struct Impulse {
     EntityId entity_id = 0;
-    Vec3d impulse{};              // Н·с, NED
+    Vec3d impulse{};              // N·s, NED
     std::optional<Vec3d> at;
 };
 Impulse impulse_from_json(const json& j);
 json to_json(const Impulse& v);
 
-struct Velocity {                 // задать скорость: «поставить на ход», «остановить»
+struct Velocity {                 // set the velocity: "get it moving", "stop it"
     EntityId entity_id = 0;
-    std::optional<Vec3d> vel;     // м/с NED
-    std::optional<Vec3d> rate;    // рад/с, тело FRD
+    std::optional<Vec3d> vel;     // m/s NED
+    std::optional<Vec3d> rate;    // rad/s, body FRD
 };
 Velocity velocity_from_json(const json& j);
 json to_json(const Velocity& v);
 
-// Сервер -> владелец объекта в режиме owner: во что он ударился и с какой силой (решает владелец).
+// Server -> owner of an owner-mode entity: what it hit and how hard (the owner decides what follows).
 struct Contact {
-    EntityId entity_id = 0;       // ваш объект
-    EntityId other = 0;           // 0 — мир
+    EntityId entity_id = 0;       // your entity
+    EntityId other = 0;           // 0 = the world
     std::string kind;             // ground, building, house, tree, prop, entity
-    Vec3d impulse{};              // Н·с, NED, на ваш объект
-    Vec3d at{};                   // м NED
-    double time = 0.0;            // с сессии
+    Vec3d impulse{};              // N·s, NED, on your entity
+    Vec3d at{};                   // m NED
+    double time = 0.0;            // session s
 };
 Contact contact_from_json(const json& j);
 json to_json(const Contact& v);

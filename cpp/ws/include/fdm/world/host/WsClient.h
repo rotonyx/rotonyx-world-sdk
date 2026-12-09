@@ -4,8 +4,8 @@
 #include <string>
 #include <vector>
 
-// Клиент WebSocket (RFC 6455) для участников мира на C++ (урок 91: драйвер rotonyx-world). Без потоков: connect()
-// ждёт рукопожатия не дольше таймаута, дальше send() и poll() из потока владельца. Кадры клиента маскируются (RFC).
+// WebSocket client (RFC 6455) for C++ participants of the world (the flight engine's world driver uses it). No threads:
+// connect() waits for the handshake up to a timeout, then send() and poll() from the owner's thread. Client frames are masked.
 namespace fdm::world_host {
 
 class WsClient {
@@ -16,11 +16,11 @@ public:
     };
     ~WsClient() { close(); }
 
-    // url: ws://HOST:PORT/путь. false + error — не подключились.
+    // url: ws://HOST:PORT/path. false + error = not connected.
     bool connect(const std::string& url, int timeout_ms, std::string* error);
     bool connected() const { return fd_ >= 0; }
     bool send(const std::string& data, bool binary);
-    // Принять, что пришло (ждать не дольше timeout_ms). Связь оборвалась — connected() станет false.
+    // Take what arrived (wait up to timeout_ms). If the link breaks, connected() becomes false.
     std::vector<Message> poll(int timeout_ms);
     void close();
 

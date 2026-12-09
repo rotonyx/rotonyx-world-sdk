@@ -15,8 +15,9 @@ Rules (user, 2026-12-09):
   needs a new protocol version.
 - Commits never name an LLM as co-author.
 - Dependencies permissive only. "Rotonyx" is a trademark (Apache-2.0 section 6).
-- Before going public: translate the Russian comments in `cpp/` to English, rename C++ namespaces/targets away from
-  the engine's `fdm` prefix if wanted (breaking for dependants — do it before the first public tag).
+- All documentation and code comments are English (Russian only in chat with the user).
+- Before going public: rename C++ namespaces/targets away from the engine's `fdm` prefix if wanted (breaking for
+  dependants — do it before the first public tag).
 
 ```bash
 cmake --preset debug && cmake --build --preset debug && ctest --preset debug

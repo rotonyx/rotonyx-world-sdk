@@ -17,8 +17,8 @@ namespace fdm::world_host {
 
 namespace {
 
-// SHA-1 (FIPS 180-1) и base64 (RFC 4648) — только для рукопожатия. Копия из fc/betaflight: модуль мира не зависит от
-// модулей прошивок (и уйдёт в открытый пакет без них).
+// SHA-1 (FIPS 180-1) and base64 (RFC 4648), for the handshake only. Own copy: this library depends on nothing but
+// the C++ standard library.
 std::array<std::uint8_t, 20> sha1(const std::string& data) {
     std::uint32_t h[5] = {0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0};
     std::vector<std::uint8_t> m(data.begin(), data.end());
@@ -65,7 +65,7 @@ std::string base64(const std::uint8_t* d, std::size_t n) {
     return out;
 }
 
-// Значение заголовка HTTP без учёта регистра имени; пусто — нет.
+// HTTP header value, header name case-insensitive; empty = none.
 std::string header(const std::string& req, const std::string& name) {
     std::string lower = req;
     for (char& ch : lower) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
@@ -138,7 +138,7 @@ void WsHub::poll(int timeout_ms) {
             const int fd = ::accept4(listen_fd_, reinterpret_cast<sockaddr*>(&a), &len, SOCK_NONBLOCK | SOCK_CLOEXEC);
             if (fd < 0) break;
             const int one = 1;
-            ::setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);  // позы — сразу, без склейки Нейгла
+            ::setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);  // poses go out at once, no Nagle batching
             char ip[INET_ADDRSTRLEN] = {};
             ::inet_ntop(AF_INET, &a.sin_addr, ip, sizeof ip);
             Client c;
@@ -188,7 +188,7 @@ void WsHub::poll(int timeout_ms) {
 
 bool WsHub::handshake(Client& c) {
     const auto end = c.rx.find("\r\n\r\n");
-    if (end == std::string::npos) return c.rx.size() < 16384;  // ждём конец заголовков
+    if (end == std::string::npos) return c.rx.size() < 16384;  // wait for the end of the headers
     const std::string req = c.rx.substr(0, end + 2);
     c.rx.erase(0, end + 4);
     const std::string key = header(req, "Sec-WebSocket-Key");
@@ -224,14 +224,14 @@ bool WsHub::frames(ClientId id, Client& c) {
             for (int i = 0; i < 8; ++i) len = (len << 8) | static_cast<std::uint8_t>(rx[2 + i]);
             pos = 10;
         }
-        if (!masked) return false;  // RFC: клиент обязан маскировать
+        if (!masked) return false;  // RFC: a client must mask
         if (len > max_message_) return false;
         if (rx.size() < pos + 4 + len) return true;
         std::string payload = rx.substr(pos + 4, static_cast<std::size_t>(len));
         for (std::size_t i = 0; i < payload.size(); ++i) payload[i] ^= rx[pos + (i & 3)];
         c.rx.erase(0, pos + 4 + static_cast<std::size_t>(len));
         switch (op) {
-            case 0x0:  // продолжение
+            case 0x0:  // continuation
                 c.msg += payload;
                 break;
             case 0x1:
@@ -256,7 +256,7 @@ bool WsHub::frames(ClientId id, Client& c) {
             const std::string msg = std::move(c.msg);
             c.msg.clear();
             if (h_.message) h_.message(id, msg, c.msg_binary);
-            if (!clients_.contains(id)) return true;  // обработчик закрыл клиента
+            if (!clients_.contains(id)) return true;  // the handler closed the client
         }
     }
 }
@@ -285,7 +285,7 @@ void WsHub::send(ClientId id, std::string_view data, bool binary) {
     Client& c = it->second;
     if (c.tx.size() + data.size() > kMaxQueue) {
         c.tx.clear();
-        c.closing = true;  // не успевает за миром
+        c.closing = true;  // cannot keep up with the world
         return;
     }
     frame(c, binary ? 0x2 : 0x1, data);

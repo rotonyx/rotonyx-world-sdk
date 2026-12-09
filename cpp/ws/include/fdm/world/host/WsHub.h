@@ -6,13 +6,13 @@
 #include <string>
 #include <string_view>
 
-// Сервер WebSocket (RFC 6455) на много клиентов — для хоста мира (урок 88). Без сторонних библиотек и без своих
-// потоков: poll() по всем сокетам вызывает тот, кто им владеет (HostServer — из своего потока). Поэтому всё состояние
-// хоста живёт в одном потоке и замки ему не нужны.
+// Multi-client WebSocket server (RFC 6455) for world servers. No third-party libraries and no threads of its own:
+// poll() over all sockets is called by its owner (HostServer — from its own thread). So the whole server state
+// lives in one thread and needs no locks.
 //
-// Принимает текстовые и двоичные сообщения (склеивает продолжения), отвечает на ping, закрывает по close. Отправка —
-// в очередь клиента, пишется, когда сокет готов (медленный клиент не держит остальных); очередь больше kMaxQueue —
-// клиент отключается: он не успевает за миром.
+// Takes text and binary messages (joins continuations), answers ping, closes on close. Sending goes to the client's
+// queue and is written when the socket is ready (a slow client does not hold the others back); a queue over kMaxQueue
+// disconnects the client: it cannot keep up with the world.
 namespace fdm::world_host {
 
 class WsHub {
@@ -23,23 +23,23 @@ public:
         std::function<void(ClientId, std::string_view data, bool binary)> message;
         std::function<void(ClientId)> disconnected;
     };
-    static constexpr std::size_t kMaxQueue = 16u << 20;  // байт в очереди на отправку одному клиенту
+    static constexpr std::size_t kMaxQueue = 16u << 20;  // bytes queued for sending to one client
 
     WsHub() = default;
     ~WsHub();
     WsHub(const WsHub&) = delete;
     WsHub& operator=(const WsHub&) = delete;
 
-    // bind "127.0.0.1" — только этот компьютер, "0.0.0.0" — сеть. port 0 — любой свободный (port() скажет какой).
+    // bind "127.0.0.1" = this computer only, "0.0.0.0" = the network. port 0 = any free port (port() tells which).
     bool listen(const std::string& bind, std::uint16_t port, std::string* error);
     std::uint16_t port() const { return port_; }
     void set_handlers(Handlers h) { h_ = std::move(h); }
     void set_max_message(std::size_t bytes) { max_message_ = bytes; }
 
-    // Один проход: принять новых, прочитать, записать. Ждёт событий не дольше timeout_ms.
+    // One pass: accept new clients, read, write. Waits for events up to timeout_ms.
     void poll(int timeout_ms);
     void send(ClientId id, std::string_view data, bool binary);
-    void close(ClientId id);           // закрыть (после отправки очереди)
+    void close(ClientId id);           // close (after the queue is sent)
     std::size_t clients() const { return clients_.size(); }
     void shutdown();
 
@@ -47,14 +47,14 @@ private:
     struct Client {
         int fd = -1;
         std::string peer;
-        bool open = false;             // рукопожатие пройдено
-        bool closing = false;          // закрыть, когда очередь уйдёт
-        std::string rx, tx;            // принятые и ждущие отправки байты
-        std::string msg;               // собираемое сообщение (кадры-продолжения)
+        bool open = false;             // handshake done
+        bool closing = false;          // close when the queue is empty
+        std::string rx, tx;            // received bytes and bytes waiting to be sent
+        std::string msg;               // message being assembled (continuation frames)
         bool msg_binary = false;
     };
     bool handshake(Client& c);
-    bool frames(ClientId id, Client& c);   // false — клиента закрыть
+    bool frames(ClientId id, Client& c);   // false = close the client
     void frame(Client& c, std::uint8_t opcode, std::string_view data);
     void drop(ClientId id);
 
@@ -66,7 +66,7 @@ private:
     Handlers h_;
 };
 
-// Ответ на Sec-WebSocket-Key: base64(SHA-1(key + GUID)) — вынесено, чтобы проверить тестом по RFC.
+// Answer to Sec-WebSocket-Key: base64(SHA-1(key + GUID)) — separate so a test can check it against the RFC.
 std::string websocket_accept(const std::string& key);
 
 }  // namespace fdm::world_host

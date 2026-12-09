@@ -57,7 +57,7 @@ bool WsClient::connect(const std::string& url, int timeout_ms, std::string* erro
     const int one = 1;
     ::setsockopt(fd_, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
 
-    const std::string key = "dGhlIHNhbXBsZSBub25jZQ==";  // ключ не секретен: сервер лишь доказывает, что понял протокол
+    const std::string key = "dGhlIHNhbXBsZSBub25jZQ==";  // the key is not secret: the server only proves it speaks the protocol
     tx_ = "GET " + path + " HTTP/1.1\r\nHost: " + hostport + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
           "Sec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\n\r\n";
     while (now_ms() < deadline) {
@@ -93,7 +93,7 @@ bool WsClient::flush() {
             tx_.erase(0, static_cast<std::size_t>(n));
             continue;
         }
-        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return true;  // допишем в следующий раз
+        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return true;  // write the rest next time
         return false;
     }
     return true;
@@ -101,7 +101,7 @@ bool WsClient::flush() {
 
 bool WsClient::send(const std::string& data, bool binary) {
     if (fd_ < 0) return false;
-    if (tx_.size() > (8u << 20)) {  // хост не читает — не копить бесконечно
+    if (tx_.size() > (8u << 20)) {  // the server does not read: do not queue forever
         close();
         return false;
     }
@@ -117,7 +117,7 @@ bool WsClient::send(const std::string& data, bool binary) {
         f.push_back(static_cast<char>(0x80 | 127));
         for (int i = 7; i >= 0; --i) f.push_back(static_cast<char>(static_cast<std::uint64_t>(data.size()) >> (8 * i)));
     }
-    mask_seed_ = mask_seed_ * 1664525u + 1013904223u;  // маска не обязана быть криптостойкой для локальной сети
+    mask_seed_ = mask_seed_ * 1664525u + 1013904223u;  // the mask need not be cryptographic on a local network
     char mask[4];
     std::memcpy(mask, &mask_seed_, 4);
     f.append(mask, 4);
@@ -178,7 +178,7 @@ std::vector<WsClient::Message> WsClient::poll(int timeout_ms) {
             close();
             return out;
         }
-        if (op == 0x9 || op == 0xA) continue;  // ping от сервера — редкость; pong не нужен в локальной сети
+        if (op == 0x9 || op == 0xA) continue;  // ping from the server is rare; no pong needed on a local network
         if (op == 0x1 || op == 0x2) {
             msg_ = std::move(payload);
             msg_binary_ = op == 0x2;

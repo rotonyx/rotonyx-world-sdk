@@ -269,6 +269,9 @@ the server (for solids) and in the viewer (for drawing).
 | `velocity` | owner → server | `{entity_id, vel?: [n,e,d] m/s, rate?: [x,y,z] rad/s FRD}` — at least one. |
 | `contact` | server → owner | `{entity_id, other, kind, impulse, at, time}` — your `owner` entity hit something (`other` 0 = the world; `kind` as in raycasts plus `prop`); you decide what it does. |
 
+Planned with the next draft: a wheeled vehicle the server drives (`physics.vehicle`: wheels, engine, brakes, steering)
+and `drive {entity_id, throttle, brake, steer, handbrake}` from its owner.
+
 `force`, `impulse` and `velocity` work only on your own `server` entities (else `not_allowed`). A pose frame for a
 `server` entity is a teleport (a reset). `update` with a new `physics` switches the mode (picked a crate up: `owner`;
 put it down: `server`). `push` (section 7) on a `server` entity is applied by the server; the owner is not asked.
