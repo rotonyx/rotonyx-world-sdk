@@ -1,0 +1,26 @@
+# CLAUDE.md
+
+**Rotonyx World SDK** — the open side of Rotonyx World (Apache-2.0; the repository stays private until launch, then
+public): the protocol (`docs/protocol.md`), its C++ reference library (`cpp/proto`, `fdm_world_proto`, nlohmann-json
+only), a WebSocket hub and client (`cpp/ws`, `fdm_world_ws`), the Python SDK (`python/rotonyx_world`) and examples
+(`python/examples/NN_name/`, each with a README). The closed world server and viewer (`../rotonyx-world`) and the
+flight engine (`../copter-fdm`) build against this repository.
+
+Rules (user, 2026-12-09):
+
+- Everything here is product-facing and public: English, plain wording, no internal lesson numbers, no names of other
+  products except as integration targets, no secrets or internal paths.
+- A protocol change starts here: `docs/protocol.md`, the C++ library, the Python SDK and frozen tests
+  (`cpp/tests/test_world_proto.cpp`) in one commit; additions stay compatible (new messages, optional fields), a break
+  needs a new protocol version.
+- Commits never name an LLM as co-author.
+- Dependencies permissive only. "Rotonyx" is a trademark (Apache-2.0 section 6).
+- Before going public: translate the Russian comments in `cpp/` to English, rename C++ namespaces/targets away from
+  the engine's `fdm` prefix if wanted (breaking for dependants — do it before the first public tag).
+
+```bash
+cmake --preset debug && cmake --build --preset debug && ctest --preset debug
+python3 python/tests/sdk_test.py     # needs rotonyx-world-server: $ROTONYX_WORLD_SERVER or ../rotonyx-world/build/debug
+```
+
+Reply to the user in Russian.

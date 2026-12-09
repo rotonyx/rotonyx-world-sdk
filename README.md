@@ -1,0 +1,42 @@
+# Rotonyx World SDK
+
+Rotonyx World is a shared 3D world on real terrain: a **world server** builds the world (terrain, land cover, roads,
+buildings, trees) from open map data, and any program can join it as a participant — place entities, stream their
+poses, hang cameras on them, ask the world for ground and obstacles, look through any camera in the **viewer**.
+
+This repository is the open side of it:
+
+| Path | What |
+|---|---|
+| `docs/protocol.md` | The Rotonyx World protocol (`rotonyx/world`, version 2): messages, entity descriptions, binary pose and chunk frames |
+| `cpp/proto` | C++20 reference library of the protocol (`fdm_world_proto`, depends on nlohmann-json only) |
+| `cpp/ws` | A small WebSocket hub and client (`fdm_world_ws`, POSIX sockets, no other dependencies) |
+| `python/rotonyx_world` | Python SDK (asyncio) |
+| `python/examples` | 18 examples from a box to a car, a plane, a walking man and camera effects; each has its own README |
+| `python/tests/sdk_test.py` | SDK test against a world server without a window |
+
+The world server and the viewer are free to use and come as binaries (releases of this repository); their source is
+not public.
+
+## Build the C++ part
+
+```bash
+cmake --preset debug && cmake --build --preset debug && ctest --preset debug
+```
+
+Needs CMake ≥ 3.25, a C++20 compiler, nlohmann-json ≥ 3.11 and, for the tests, Catch2 v3. To use it from your own
+CMake project: `add_subdirectory(rotonyx-world-sdk)` and link `fdm_world_proto` / `fdm_world_ws`.
+
+## Python
+
+```bash
+pip install websockets
+python3 python/examples/01_hello_box/hello_box.py            # with a viewer or a server running
+python3 python/tests/sdk_test.py --host-bin /path/to/rotonyx-world-server
+```
+
+## Licence
+
+Apache License 2.0 (`LICENSE`). "Rotonyx" is a trademark; the licence does not grant rights to it (section 6).
+Map data shown by the world has its own licences and attribution (OpenStreetMap contributors, ODbL; ESA WorldCover,
+CC BY 4.0; elevation data sets); the server tells every participant in `welcome.session.credits`.
