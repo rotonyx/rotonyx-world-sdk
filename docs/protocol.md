@@ -52,7 +52,7 @@ host -> participant   {"type":"welcome","re":1,"participant":7,"session":{...},"
 | `data_version` | string | Version of the open-data set. Equal seed + equal data version = equal world. |
 | `weather` | object | See section 8. |
 | `spawn` | {n, e, agl_m, yaw_deg} | Version 2. Where a viewer stands until its own script or user moves the camera: metres NED, height above the ground, heading from north. |
-| `chunks` | {size_m, far_size_m} | Version 2. The chunk grid (section 9): 1000 and 4000 m by default. |
+| `chunks` | {size_m, far_size_m} | Version 2. The chunk grid (section 9): the reference server says 960 and 3840 m. |
 | `credits` | [{layer, text, license}] | Version 2. Where the world's data comes from. A viewer keeps every `text` on screen. |
 
 `limits`: `max_entities` (session), `max_message_bytes`, `max_joints` (per entity), `max_cameras` (per entity),
@@ -221,8 +221,8 @@ chunks on disk by hash and asks only for what it does not have.
 | Message | Direction | Body |
 |---|---|---|
 | `interest` | participant → server | `{pos: [n, e, d], radius, far_radius?}` — where this participant needs the world (a viewer: its camera, ≤ 4 a second or on a jump). Radius ≤ 20 km, far ≤ 50 km. Physics participants need not send it: the server follows their entities. |
-| `chunks` | server → participant | `{chunks: [{key: [level, i, j], hash, bytes}]}` — the chunks around the interest, new ones as the interest moves. `hash` is 32 hex digits. A participant drops chunks outside its own radius by itself. |
-| `want` | participant → server | `{hashes: [...]}` (≤ 256) — send these chunks. The server answers with binary chunk frames, nearest first. |
+| `chunks` | server → participant | `{region: {i0, j0, count, n, e, size_m, rev}, chunks: [{key: [level, i, j], hash, bytes}]}` — the region around the interest: `count × count` chunks from `(i0, j0)`, centred at (`n`, `e`). `hash` is 32 hex digits. Sent after `interest` and again whenever the region changes (a new `rev`); the reference server lists the whole region (64 chunks). |
+| `want` | participant → server | `{hashes: [...]}` (≤ 256) — send these chunks. The result says `{sending, missing}` (a hash of a region that has changed meanwhile is missing: the new index is on its way); then the binary chunk frames follow, nearest to the interest first. |
 
 **Chunk frame** (binary, little-endian), told from pose frames by the magic:
 
@@ -242,15 +242,41 @@ section (repeated)
   u32  bytes      length that follows
 ```
 
-A section appears at most once; unknown tags are skipped. Section layouts, format 1:
+A section appears at most once; unknown tags are skipped. Sections are deflated (flag bit 0). Layouts, format 1
+(little-endian; `f32`/`f64` are IEEE; values are the server's own numbers, never rounded for transport):
 
-- `HGT ` terrain: `u16 n, u16 reserved, f32 base_m, f32 scale_m`, then `n × n` `i16`, rows from north to south,
-  nodes from the chunk's north-west corner to its south-east corner inclusive (neighbours share their edge); height
-  above the session origin, m up = `base_m + v · scale_m`; `v = −32768` = no data.
-- `CLS ` land cover: `u16 n, u16 reserved`, then `n × n` `u8` classes at cell centres, rows from north to south (10
-  trees, 20 shrubs, 30 grass, 40 cropland, 50 built-up, 51 built-up with mapped buildings, 60 bare, 70 snow, 80
-  water, 90 wetland, 95 mangroves, 100 moss; 0 unknown).
-- `LINE`, `AREA`, `BLDG`, `HOUS`, `PROP`, `POWR`, `STRC`: reserved, layouts come with the next drafts.
+- **The grid.** The reference server uses `size_m` 960 (64 height nodes of 15 m, 192 land cover nodes of 5 m) and
+  builds the world in **regions** of 8 × 8 chunks centred on a grid point. A chunk is a piece of one region: parts of
+  the world depend on the region (street props are placed within 1.7 km of its centre, water levels come from whole
+  water bodies). So a viewer assembles the 64 chunks of one region, as `chunks` lists them. Objects carry their
+  **index** in the region's list; a viewer puts each list back in index order, and an object found in several chunks
+  (a line) is kept once.
+- `HGT ` terrain: `u16 n, u16 0`, then `n × n` `f64`: z of the ground (NED, m, down +) from the session origin's
+  altitude. Rows from the chunk's south edge to its north edge, nodes from west to east, both edges included (the
+  neighbours share them).
+- `CLS ` land cover: `u16 n, u16 div`, then `n × n` `u8` classes at the cover nodes (step = height step / div), same
+  order and shared edges (10 trees, 20 shrubs, 30 grass, 40 cropland, 50 built-up, 51 built-up with mapped buildings,
+  60 bare, 70 snow, 80 water, 90 wetland, 95 mangroves, 100 moss; 0 unknown).
+- `LINE` roads, rails, streams, bridge lines: `u32 count`, then per line `u32 index, u8 kind, u8 lanes, u8 oneway,
+  u8 bridge, u8 service, u8 0, u16 0, f32 width_m, u32 m, m × f32` (points n, e, … m NED). Kinds: 1 asphalt, 2 dirt,
+  3 path, 4 rail, 5 stream, 8 highway, 9 bridge. A line is in every chunk its bounding box touches.
+- `AREA` water areas: `u32 count`, then per area `u32 index, u32 rings`, per ring `u32 m, m × f32` (n, e …; even-odd).
+  In every chunk its box touches.
+- `BLDG` buildings: `u32 count`, then per building `u32 index, f32 height_m, f32 min_height_m, u8 imagery, u8 church,
+  u16 0`, rings as in `AREA` (outer ring first, then courtyards). In the chunk of its centroid. The viewer stands it on
+  the terrain itself (base = lowest corner, top = mean ground − height).
+- `PROP` street props: `u32 count`, then `u32 index, u8 type (0 car, 1 lamp, 2 fence), u8 style, u16 0, f32 n, e, z,
+  yaw, tone, size`.
+- `POWR` power line objects (a span with all its wires, or a tower): `u32 count`, then `u32 index, u64 id, f64 base
+  n, e, z, f64 radius, f64 top, u32 tubes`, per tube `u8 kind (0 wire, 1 steel, 2 wood), f64 a n, e, z, f64 b n, e, z,
+  f64 radius`.
+- `STRC` structures (bridges, chimneys, towers, domes): `u32 count`, then `u32 index, u64 id, f64 base n, e, z,
+  f64 radius, f64 top, u32 convexes` (per convex `u32 planes`, per plane `f64 nx, ny, nz, d, u8 inner`), `u32 verts`
+  (per vertex `f64 p n, e, z, f64 normal n, e, z, f32 u, v, a, b`), `u32 m, m × u32` triangle indices. Then bridge
+  decks: `u32 count`, per deck `u32 index`, a line as in `LINE` (without its index), `u32 m, m × f64` surface height
+  up per point, `u8 ramp`.
+- `STAT` railway stations: `u32 count`, per station `u32 index, f32 n, e`; then platforms: `u32 count`, per platform
+  `u32 index, u32 m, m × f32`.
 
 **Trees are never sent**: their placement is a rule (a hash of the place, the seed and the land cover), the same on
 the server (for solids) and in the viewer (for drawing).

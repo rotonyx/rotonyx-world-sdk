@@ -22,12 +22,14 @@ import math
 import os
 import struct
 import time
+import zlib
 
 import websockets
 
 PROTOCOL = "rotonyx/world"
 VERSION = 1
 POSE_MAGIC = 0x50575452
+CHUNK_MAGIC = 0x43575452   # 'RTWC': a chunk of the world (protocol section 9)
 
 
 class WorldError(Exception):
@@ -178,7 +180,8 @@ class World:
         self.limits = {}
         self.entities = {}          # every entity of the session: id -> description (with owner)
         self.handlers = {"input": [], "action": [], "entities": [], "removed": [], "view": [], "overlay": [],
-                         "effect": [], "weather": [], "error": [], "push": [], "solids": [], "watch": []}
+                         "effect": [], "weather": [], "error": [], "push": [], "solids": [], "watch": [],
+                         "chunks": [], "chunk": []}
         self.poses = {}             # other participants' entities: id -> latest {"pos", "quat", "vel", "rate", "joints"}
         self._next = 0
         self._waiting = {}
@@ -222,8 +225,9 @@ class World:
 
     def on(self, kind, fn):
         """Call fn(message) for every message of this kind: input, action, entities, removed, view, overlay,
-        effect, weather, error, push, solids, watch (who looks at your entity and through which camera). fn may be a plain function or a coroutine function (run as its own task, so it
-        may make requests)."""
+        effect, weather, error, push, solids, watch (who looks at your entity and through which camera), chunks (the
+        index of the region around your interest), chunk (a chunk that arrived, decoded by decode_chunk). fn may be a
+        plain function or a coroutine function (run as its own task, so it may make requests)."""
         self.handlers[kind].append(fn)
         return fn
 
@@ -242,6 +246,18 @@ class World:
             raise WorldError(m.get("code"), m.get("message"))
         return m
 
+    # ---- the world in chunks (protocol section 9) ----
+
+    async def interest(self, pos, radius=3000.0):
+        """Say where you need the world (a viewer: its camera). The server answers with the index of the region
+        around it (handler "chunks"), and again whenever the region changes."""
+        await self.request({"type": "interest", "pos": list(pos), "radius": radius})
+
+    async def want(self, hashes):
+        """Ask for chunks by hash (from a "chunks" index); they arrive as binary frames (handler "chunk").
+        Returns {"sending", "missing"}."""
+        return await self.request({"type": "want", "hashes": list(hashes)})
+
     async def send(self, msg):
         """Send a message without waiting for an answer."""
         await self.ws.send(json.dumps(msg))
@@ -250,8 +266,13 @@ class World:
         async for m in self.ws:
             if isinstance(m, bytes):
                 try:
-                    self.poses.update(decode_pose_frame(m)[1])
-                except (ValueError, struct.error):
+                    if len(m) >= 4 and struct.unpack_from("<I", m)[0] == CHUNK_MAGIC:
+                        c = decode_chunk(m)
+                        for fn in self.handlers["chunk"]:
+                            fn(c)
+                    else:
+                        self.poses.update(decode_pose_frame(m)[1])
+                except (ValueError, struct.error, zlib.error):
                     pass
                 continue
             j = json.loads(m)
@@ -414,3 +435,28 @@ def decode_pose_frame(b):
         at += 4 * nj
         out[eid] = e
     return t, out
+
+
+def decode_chunk(b):
+    """A chunk frame -> {"key": (level, i, j), "hash": hex, "seed", "sections": {tag: bytes (inflated)}}.
+    Section layouts: protocol section 9; chunk_heights reads the terrain."""
+    magic, ver, level, count, i, j, seed = struct.unpack_from("<IHBBiiQ", b, 0)
+    if magic != CHUNK_MAGIC or ver != 1:
+        raise ValueError("not a chunk frame v1")
+    out = {"key": (level, i, j), "hash": b[24:40].hex(), "seed": seed, "sections": {}}
+    at = 40
+    for _ in range(count):
+        tag, flags, fmt, n = struct.unpack_from("<4sHHI", b, at)
+        at += 12
+        body = bytes(b[at:at + n])
+        at += n
+        out["sections"][tag.decode()] = zlib.decompress(body) if flags & 1 else body
+    return out
+
+
+def chunk_heights(chunk):
+    """The terrain of a decoded chunk: rows from south to north of z (NED, m, down +) from the session origin."""
+    body = chunk["sections"]["HGT "]
+    n, _ = struct.unpack_from("<HH", body, 0)
+    z = struct.unpack_from(f"<{n * n}d", body, 4)
+    return [list(z[r * n:(r + 1) * n]) for r in range(n)]
