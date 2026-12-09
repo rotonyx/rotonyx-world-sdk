@@ -384,6 +384,32 @@ EntitySpec entity_from_json(const json& j, const Limits& limits) {
             p.restitution = num(ph, "restitution", p.restitution);
             if (p.friction < 0.0 || p.friction > 2.0) fail("bad_message", "physics friction is 0…2");
             if (p.restitution < 0.0 || p.restitution > 1.0) fail("bad_message", "physics restitution is 0…1");
+            if (const json& vj = field(ph, "vehicle"); !vj.is_null()) {
+                if (!vj.is_object()) fail("bad_message", "physics vehicle is an object");
+                Vehicle v;
+                const json& ws = field(vj, "wheels");
+                if (!ws.is_array() || ws.size() < 2 || ws.size() > 8) fail("bad_message", "a vehicle has 2 … 8 wheels");
+                for (const json& wj : ws) {
+                    if (!wj.is_object()) fail("bad_message", "a wheel is an object");
+                    Wheel w;
+                    if (!wj.contains("pos")) fail("bad_message", "a wheel needs pos");
+                    w.pos = arr<3>(wj, "pos", Vec3d{});
+                    w.radius = num(wj, "radius", w.radius), w.width = num(wj, "width", w.width);
+                    w.steer = flag(wj, "steer", false), w.drive = flag(wj, "drive", true), w.handbrake = flag(wj, "handbrake", false);
+                    if (!(w.radius > 0.02 && w.radius < 3.0) || !(w.width > 0.01 && w.width < 2.0)) fail("bad_message", "wheel radius 0.02…3 m, width 0.01…2 m");
+                    v.wheels.push_back(w);
+                }
+                v.travel_m = num(vj, "travel_m", v.travel_m), v.spring_hz = num(vj, "spring_hz", v.spring_hz), v.damping = num(vj, "damping", v.damping);
+                v.engine_nm = num(vj, "engine_nm", v.engine_nm), v.rpm_max = num(vj, "rpm_max", v.rpm_max);
+                v.brake_nm = num(vj, "brake_nm", v.brake_nm), v.handbrake_nm = num(vj, "handbrake_nm", v.handbrake_nm);
+                v.steer_max_deg = num(vj, "steer_max_deg", v.steer_max_deg);
+                if (!(v.travel_m > 0.0 && v.travel_m < 2.0) || !(v.spring_hz > 0.1 && v.spring_hz < 20.0) || v.damping < 0.0 || v.damping > 1.0 ||
+                    !(v.engine_nm >= 0.0) || !(v.rpm_max > 100.0) || !(v.brake_nm >= 0.0) || !(v.handbrake_nm >= 0.0) ||
+                    v.steer_max_deg < 0.0 || v.steer_max_deg > 80.0)
+                    fail("bad_message", "vehicle numbers out of range");
+                if (p.mode != PhysicsMode::server) fail("bad_message", "a vehicle is driven by the server: physics mode server");
+                p.vehicle = std::move(v);
+            }
         } else {
             fail("bad_message", "physics is a mode name or {mode, friction, restitution}");
         }
@@ -449,9 +475,19 @@ json to_json(const EntitySpec& e) {
     if (!e.solid.is_null()) j["solid"] = e.solid;
     if (e.pose) j["pose"] = to_json(*e.pose);
     if (e.persist) j["persist"] = true;
-    if (e.physics)
+    if (e.physics) {
         j["physics"] = {{"mode", physics_name(e.physics->mode)}, {"friction", e.physics->friction},
                         {"restitution", e.physics->restitution}};
+        if (const auto& v = e.physics->vehicle) {
+            json ws = json::array();
+            for (const Wheel& w : v->wheels)
+                ws.push_back({{"pos", vec(w.pos)}, {"radius", w.radius}, {"width", w.width}, {"steer", w.steer}, {"drive", w.drive},
+                              {"handbrake", w.handbrake}});
+            j["physics"]["vehicle"] = {{"wheels", ws}, {"travel_m", v->travel_m}, {"spring_hz", v->spring_hz}, {"damping", v->damping},
+                                       {"engine_nm", v->engine_nm}, {"rpm_max", v->rpm_max}, {"brake_nm", v->brake_nm},
+                                       {"handbrake_nm", v->handbrake_nm}, {"steer_max_deg", v->steer_max_deg}};
+        }
+    }
     return j;
 }
 
@@ -855,6 +891,21 @@ Contact contact_from_json(const json& j) {
 json to_json(const Contact& v) {
     return {{"type", "contact"}, {"entity_id", v.entity_id}, {"other", v.other}, {"kind", v.kind},
             {"impulse", vec(v.impulse)}, {"at", vec(v.at)}, {"time", v.time}};
+}
+
+Drive drive_from_json(const json& j) {
+    Drive d;
+    d.entity_id = entity_of(j);
+    d.throttle = num(j, "throttle", 0.0), d.steer = num(j, "steer", 0.0), d.brake = num(j, "brake", 0.0), d.handbrake = num(j, "handbrake", 0.0);
+    if (d.throttle < -1.0 || d.throttle > 1.0 || d.steer < -1.0 || d.steer > 1.0 || d.brake < 0.0 || d.brake > 1.0 || d.handbrake < 0.0 ||
+        d.handbrake > 1.0)
+        fail("bad_message", "drive: throttle and steer −1…1, brake and handbrake 0…1");
+    return d;
+}
+
+json to_json(const Drive& d) {
+    return {{"type", "drive"}, {"entity_id", d.entity_id}, {"throttle", d.throttle}, {"steer", d.steer}, {"brake", d.brake},
+            {"handbrake", d.handbrake}};
 }
 
 }  // namespace fdm::wp

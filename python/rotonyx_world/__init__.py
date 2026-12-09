@@ -181,7 +181,7 @@ class World:
         self.entities = {}          # every entity of the session: id -> description (with owner)
         self.handlers = {"input": [], "action": [], "entities": [], "removed": [], "view": [], "overlay": [],
                          "effect": [], "weather": [], "error": [], "push": [], "solids": [], "watch": [],
-                         "chunks": [], "chunk": []}
+                         "chunks": [], "chunk": [], "contact": []}
         self.poses = {}             # other participants' entities: id -> latest {"pos", "quat", "vel", "rate", "joints"}
         self._next = 0
         self._waiting = {}
@@ -191,14 +191,21 @@ class World:
         self._tasks = set()         # running coroutine handlers (kept so they are not garbage-collected)
 
     @classmethod
-    def connect(cls, url="ws://127.0.0.1:9110/", name="python", roles=("publisher",)):
-        return cls(url, name, list(roles))
+    def connect(cls, url="ws://127.0.0.1:9110/", name="python", roles=("publisher",), physics=None):
+        """physics: who moves your entities that do not say it themselves — "owner" (you stream poses; the default),
+        "server" (the server's built-in physics: gravity, the ground, the world, pushes) or "static" (they stay put)."""
+        w = cls(url, name, list(roles))
+        w._physics = physics
+        return w
 
     async def __aenter__(self):
         self.ws = await websockets.connect(self.url, max_size=16 << 20)
         self._reader = asyncio.create_task(self._read())
-        w = await self.request({"type": "hello", "protocol": PROTOCOL, "version": VERSION, "name": self.name,
-                                "roles": self.roles})
+        hello = {"type": "hello", "protocol": PROTOCOL, "version": VERSION, "name": self.name, "roles": self.roles}
+        if getattr(self, "_physics", None):
+            hello["version"] = 2
+            hello["physics"] = self._physics
+        w = await self.request(hello)
         self.participant = w["participant"]
         self.session = w["session"]
         self.limits = w["limits"]
@@ -225,7 +232,8 @@ class World:
 
     def on(self, kind, fn):
         """Call fn(message) for every message of this kind: input, action, entities, removed, view, overlay,
-        effect, weather, error, push, solids, watch (who looks at your entity and through which camera), chunks (the
+        effect, weather, error, push, solids, watch (who looks at your entity and through which camera), contact (your
+        entity moved by your poses hit a server-moved body or the world: {entity_id, other, kind, impulse, at}), chunks (the
         index of the region around your interest), chunk (a chunk that arrived, decoded by decode_chunk). fn may be a
         plain function or a coroutine function (run as its own task, so it may make requests)."""
         self.handlers[kind].append(fn)
@@ -245,6 +253,32 @@ class World:
         if m.get("type") == "error":
             raise WorldError(m.get("code"), m.get("message"))
         return m
+
+    # ---- bodies the server moves (protocol section 10) ----
+
+    async def force(self, entity_id, force, torque=(0.0, 0.0, 0.0), at=None, hold_s=0.1):
+        """Push your server-moved entity: force [n, e, d] N (and torque N·m) held for hold_s seconds (≤ 5) or until the
+        next force. at: the point it acts at (m NED; default the centre of mass)."""
+        msg = {"type": "force", "entity_id": entity_id, "force": list(force), "torque": list(torque), "hold_s": hold_s}
+        if at is not None:
+            msg["at"] = list(at)
+        await self.request(msg)
+
+    async def impulse(self, entity_id, impulse, at=None):
+        """A kick to your server-moved entity: impulse [n, e, d] N·s."""
+        msg = {"type": "impulse", "entity_id": entity_id, "impulse": list(impulse)}
+        if at is not None:
+            msg["at"] = list(at)
+        await self.request(msg)
+
+    async def velocity(self, entity_id, vel=None, rate=None):
+        """Set the velocity of your server-moved entity: vel [n, e, d] m/s, rate [x, y, z] rad/s in its own axes."""
+        msg = {"type": "velocity", "entity_id": entity_id}
+        if vel is not None:
+            msg["vel"] = list(vel)
+        if rate is not None:
+            msg["rate"] = list(rate)
+        await self.request(msg)
 
     # ---- the world in chunks (protocol section 9) ----
 

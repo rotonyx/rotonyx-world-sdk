@@ -158,11 +158,32 @@ struct InputBinding {
     std::string axis;
 };
 
+// A wheeled vehicle the server drives (v2): the owner sends drive, the server does the wheels on the ground and the
+// world (suspension, tyres, engine, brakes, steering).
+struct Wheel {
+    Vec3d pos{};                  // the top of its suspension, m in the entity's axes (FRD)
+    double radius = 0.33, width = 0.22;   // m
+    bool steer = false;           // turns with steer
+    bool drive = true;            // the engine turns it
+    bool handbrake = false;       // the handbrake holds it
+};
+struct Vehicle {
+    std::vector<Wheel> wheels;    // 2 … 8
+    double travel_m = 0.25;       // suspension travel
+    double spring_hz = 1.5;       // suspension frequency
+    double damping = 0.5;         // 0 … 1
+    double engine_nm = 400.0;     // the engine's top torque
+    double rpm_max = 6000.0;
+    double brake_nm = 1500.0, handbrake_nm = 4000.0;   // per wheel
+    double steer_max_deg = 35.0;
+};
+
 // Who moves the entity and how it bounces (v2). No field: the mode from the participant's hello.
 struct Physics {
     PhysicsMode mode = PhysicsMode::owner;
     double friction = 0.6;        // Coulomb, μ
     double restitution = 0.2;     // 0 = no bounce … 1 = elastic
+    std::optional<Vehicle> vehicle;   // server mode only: a wheeled vehicle
 };
 
 struct EntitySpec {
@@ -350,5 +371,16 @@ struct Contact {
 };
 Contact contact_from_json(const json& j);
 json to_json(const Contact& v);
+
+// Owner -> server: the driver's controls of a server-driven vehicle (held until the next drive).
+struct Drive {
+    EntityId entity_id = 0;
+    double throttle = 0.0;        // −1 … 1 (below 0: reverse)
+    double steer = 0.0;           // −1 … 1 (+ = right)
+    double brake = 0.0;           // 0 … 1
+    double handbrake = 0.0;       // 0 … 1
+};
+Drive drive_from_json(const json& j);
+json to_json(const Drive& v);
 
 }  // namespace fdm::wp
