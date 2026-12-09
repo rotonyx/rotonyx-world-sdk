@@ -6,6 +6,7 @@ it starts over. To drive it yourself: drive.py. The car itself (model, rays, whe
     python3 car.py                  # a loop near the origin with two speed bumps
     python3 car.py --route north    # straight north until it hits something
     python3 car.py --speed 12
+    python3 car.py --route north --at 3000,-2500   # the same, starting 3 km north and 2.5 km west of the origin
 """
 import argparse
 import math
@@ -19,15 +20,17 @@ from car_model import CAR, HZ, WHEELBASE, Car  # noqa: E402
 ap = argparse.ArgumentParser()
 ap.add_argument("--route", choices=["loop", "north"], default="loop")
 ap.add_argument("--speed", type=float, default=7.0, help="cruise speed, m/s")
+ap.add_argument("--at", default="0,0", help="where the route starts: metres north,east of the session origin")
 ap.add_argument("url", nargs="?", default=None)
 args = ap.parse_args()
 
 
 def route():
-    """The path as points (n, e) and whether it is a loop."""
+    """The path as points (n, e) and whether it is a loop, shifted to --at."""
+    dn, de = (float(v) for v in args.at.split(","))
     if args.route == "north":
-        return [(float(n), 0.0) for n in range(0, 600, 5)], False
-    return [(25 + 22 * math.cos(a), 14 * math.sin(a)) for a in (2 * math.pi * k / 90 for k in range(90))], True
+        return [(dn + n, de) for n in range(0, 600, 5)], False
+    return [(dn + 25 + 22 * math.cos(a), de + 14 * math.sin(a)) for a in (2 * math.pi * k / 90 for k in range(90))], True
 
 
 def pursue(pts, loop, car, k):
@@ -48,7 +51,8 @@ async def speed_bumps(w):
     """Two speed bumps across the straight sides of the loop: our own entities, so our rays and heights see them."""
     bumps = []
     for a in (math.pi / 2, 3 * math.pi / 2):
-        n, e = 25 + 22 * math.cos(a), 14 * math.sin(a)
+        dn, de = (float(v) for v in args.at.split(","))
+        n, e = dn + 25 + 22 * math.cos(a), de + 14 * math.sin(a)
         heading = math.atan2(14 * math.cos(a), -22 * math.sin(a))
         [g] = await w.height([(n, e)])
         bumps.append({"name": f"speed bump {len(bumps) + 1}", "kind": "prop",

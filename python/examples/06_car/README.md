@@ -30,6 +30,7 @@ wheels `spin` (value = v / r). Joint values go in `set_pose(joints=[...])` in th
 python3 python/examples/06_car/car.py                  # a loop near the origin with two speed bumps
 python3 python/examples/06_car/car.py --route north    # straight north until it hits something
 python3 python/examples/06_car/car.py --speed 12
+python3 python/examples/06_car/car.py --route north --at 3000,-2500   # start 3 km north, 2.5 km west: the server builds the world there
 ```
 
 ```bash
