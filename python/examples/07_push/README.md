@@ -1,18 +1,15 @@
 # 07 · Mass and pushes
 
-Who moves whom. `crates.py` owns three crates with mass (an 8 kg box, a 120 kg barrel, a 20 t
-concrete block); `bulldozer.py` (12 t) drives north and pushes them.
+Built-in and own physics meeting. `crates.py` spawns three crates the **server** moves (an 8 kg box, a 120 kg
+barrel, a 20 t concrete block); `bulldozer.py` (12 t) moves **itself** and drives north into them.
 
-- An entity's mass goes in its solid: `box_solid(size, mass_kg=120)`. Rays that hit it report `mass_kg`.
-- Only the owner moves an entity. The pusher sends `w.push(entity, impulse, at=, by=)`; the host hands it to the
-  owner as a `push` message, and the owner decides (`w.on("push", fn)`): here the crates get impulse/mass of speed,
-  slide to a stop on friction, carry each other along when they touch, and the block's static friction holds
-  against anything the bulldozer can do.
-- The bulldozer watches the crates' poses (`w.poses`: everyone else's latest pose and velocity): a crate that does
-  not move holds it back. It pushes harder until the load moves or its engine runs out.
-
-The result: the box flies ahead, then the bulldozer pushes box and barrel together, and all three stop at the
-block.
+- The crates: `"physics": "server"` with a solid of convexes and `mass_kg`. The script has no physics code: the
+  server does gravity, friction, the crates against each other and against the blade.
+- The bulldozer streams poses (own physics). Its solid makes it a body the server's crates bump into: it pushes them,
+  it is not pushed back. The server tells it what it hit: `w.on("contact", fn)` gets `{entity_id, other, kind,
+  impulse, at}`. What a hit does to the bulldozer is its own decision: it stops at the 20 t block (too heavy for its
+  tracks) and at buildings and trees (a ray ahead of the blade).
+- Anyone can push a server crate with `w.push(entity, impulse)`: the server applies it, nobody else is asked.
 
 ## Run
 
@@ -28,4 +25,6 @@ python3 python/examples/07_push/bulldozer.py
 
 The viewer looks at the first crate; press Tab and pick the bulldozer to ride along.
 
-You need a running world: start the viewer, which hosts one on `ws://127.0.0.1:9110` (or `rotonyx-world-server --place LAT,LON` without a window: the same real world). Another world: pass its address, e.g. `ws://192.168.1.20:9110/`, or set `ROTONYX_WORLD`. Ctrl+C ends the script; its entities leave with it.
+You need a running world: start the viewer, which hosts one on `ws://127.0.0.1:9110` (or `rotonyx-world-server
+--place LAT,LON` without a window). Another world: pass its address, e.g. `ws://192.168.1.20:9110/`, or set
+`ROTONYX_WORLD`. Ctrl+C ends the script; its entities leave with it.

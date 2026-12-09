@@ -18,7 +18,7 @@ import websockets
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "python"))
-for _ex in ("14_convoy", "15_quarter", "17_video_link"):   # examples live in their own folders
+for _ex in ("16_convoy", "17_quarter", "19_video_link"):   # examples live in their own folders
     sys.path.insert(0, os.path.join(ROOT, "python", "examples", _ex))
 import convoy  # noqa: E402
 import quarter  # noqa: E402

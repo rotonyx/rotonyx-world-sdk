@@ -297,8 +297,19 @@ the server (for solids) and in the viewer (for drawing).
 | `velocity` | owner → server | `{entity_id, vel?: [n,e,d] m/s, rate?: [x,y,z] rad/s FRD}` — at least one. |
 | `contact` | server → owner | `{entity_id, other, kind, impulse, at, time}` — your `owner` entity hit something (`other` 0 = the world; `kind` as in raycasts plus `prop`); you decide what it does. |
 
-Planned with the next draft: a wheeled vehicle the server drives (`physics.vehicle`: wheels, engine, brakes, steering)
-and `drive {entity_id, throttle, brake, steer, handbrake}` from its owner.
+| `drive` | owner → server | `{entity_id, throttle: −1…1 (below 0: reverse), steer: −1…1 (+ right), brake: 0…1, handbrake: 0…1}` — the controls of your server-driven vehicle, held until the next `drive`. |
+
+**A wheeled vehicle the server drives**: `physics: {mode: "server", vehicle: {...}}` with `wheels` (2…8, each `{pos:
+[x, y, z] the top of its suspension in the entity's axes, radius, width, steer, drive, handbrake}`), and optionally
+`travel_m` (0.25), `spring_hz` (1.5), `damping` (0.5), `engine_nm` (400), `rpm_max` (6000), `brake_nm` (1500),
+`handbrake_nm` (4000), `steer_max_deg` (35). The server does the wheels on the ground and the world, the suspension,
+the engine and gears, the brakes and tyre grip. Flying machines are never driven by the server: they are their
+owner's physics.
+
+What the server's bodies collide with: the ground, the world's solid objects (buildings, houses, trees, fences, lamps,
+parked cars, structures, pylons), `static` entities, other `server` bodies, and `owner` bodies (which push and are not
+pushed). A `contact` is sent to the owner of an `owner` entity when it touches a `server` body or the world; its
+impulse is an estimate (closing speed × effective mass).
 
 `force`, `impulse` and `velocity` work only on your own `server` entities (else `not_allowed`). A pose frame for a
 `server` entity is a teleport (a reset). `update` with a new `physics` switches the mode (picked a crate up: `owner`;
