@@ -317,7 +317,7 @@ class World:
 
     async def raycast(self, frm, to, ignore=()):
         """First thing on the segment from -> to (m NED): {hit, at, normal, kind, distance, entity_id[, owner,
-        mass_kg]}. kind: ground, building, house, tree, entity."""
+        mass_kg]}. kind: ground, building, house, tree, prop, structure, pylon, entity."""
         msg = {"type": "raycast", "from": list(frm), "to": list(to)}
         if ignore:
             msg["ignore"] = list(ignore)

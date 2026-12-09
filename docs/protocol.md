@@ -177,17 +177,18 @@ the whole frame invalid (`bad_pose`).
 
 ## 7. World queries
 
-Any participant may ask. The world under the host answers: a host inside the viewer uses the viewer's world (real
-terrain, buildings, houses, trees: a tree as its trunk, a bush as a whole; crowns, wires, bridges and street props
-are not solid yet), a host without a window has flat ground at z = 0 (`flat: true` in `height` answers). A version 2
-server answers from its own world, with or without a window.
+Any participant may ask. The server's world answers: real terrain, buildings, houses, trees (a tree as its trunk, a
+bush as a whole), street props (fences, lamps, parked cars), structures (bridges, chimneys, towers) and pylons; crowns
+and wires are not solid. A server inside the viewer uses the viewer's world; a server without a window builds its own
+when it has a place, and moves its region to where the questions are asked. A server without a world has flat ground
+at z = 0 (`flat: true` in `height` answers).
 Participants' entities with a `solid` are seen too, at their latest pose. `ignore: [entity ids]` looks through
 those entities (your own vehicle); `ignore_own: true` through all of yours.
 
 | Message | Body | Answer |
 |---|---|---|
 | `height` | `{points: [[n, e], ...], objects?, ignore?}` (≤ 1000 points) | `result {down: [...], flat}` — ground under each point, m NED (down +). With `objects: true`: the top of whatever is there (roof, a box, a car), plus `kind: [...]` and `entity_id: [...]` per point. |
-| `raycast` | `{from: [n,e,d], to: [n,e,d], ignore?}` or `{rays: [[from, to], ...]}` (≤ 64) | A hit `{hit, at, normal, kind, distance, entity_id[, owner, mass_kg]}` — or `{hits: [...]}` for `rays`. `kind`: `ground`, `building`, `house`, `tree`, `entity`; `entity_id` 0 for the world. A miss is `{hit: false}`. Rays longer than 2 km are cut to 2 km. |
+| `raycast` | `{from: [n,e,d], to: [n,e,d], ignore?}` or `{rays: [[from, to], ...]}` (≤ 64) | A hit `{hit, at, normal, kind, distance, entity_id[, owner, mass_kg]}` — or `{hits: [...]}` for `rays`. `kind`: `ground`, `building`, `house`, `tree`, `prop`, `structure`, `pylon`, `entity`; `entity_id` 0 for the world. A miss is `{hit: false}`. Rays longer than 2 km are cut to 2 km. |
 | `ground` | `{entity_id, radius}` | `result` with a terrain patch around the entity (game link `ground` format). Version 2 server: served from the server's world; before that `not_allowed`. |
 | `solids` | `{entity_id, radius, on: bool, world?: bool}` | Subscription: the host sends `{type: "solids", update: {...}}` in the game link solids format — `shapes` named `e<entity_id>` once, `add` `{id, shape, at, yaw}` when an entity moves (≤ 20 a second), `remove` when it leaves the radius or the world. Your own entities are never sent. Version 2, `world: true`: the world's own solids too (trunks and branches, houses, buildings, fences, lamps, parked cars, pylons, bridges), as the engine's game link gets them from a world owner today. |
 

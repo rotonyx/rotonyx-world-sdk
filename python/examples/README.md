@@ -44,8 +44,9 @@ east (clockwise seen from above).
 |---|---|
 | `height(points)` | ground under each point |
 | `height(points, objects=True)` | the top of whatever is there: ground, roof, a box; and what it is |
-| `raycast(a, b)` / `raycasts([...])` | the first thing on a segment: where, its normal, kind (`ground`, `building`, `house`, `tree`, `entity`), entity id and mass |
+| `raycast(a, b)` / `raycasts([...])` | the first thing on a segment: where, its normal, kind (`ground`, `building`, `house`, `tree`, `prop`, `structure`, `pylon`, `entity`), entity id and mass |
 
-The viewer's world answers with its real terrain, buildings, houses and trees (trees as trunks, bushes whole);
-a host without a window answers with flat ground. Participants' entities with a `solid` are seen by both.
-The protocol: `docs/world-protocol.md`.
+The world answers with its real terrain, buildings, houses, trees (trees as trunks, bushes whole), street props
+(fences, lamps, parked cars), structures (bridges, chimneys, towers) and pylons — the viewer's world, or a server
+without a window started with `--place LAT,LON`; a server without a place answers with flat ground. Participants'
+entities with a `solid` are seen too. The protocol: `docs/protocol.md`.

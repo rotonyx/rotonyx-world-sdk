@@ -26,6 +26,6 @@ python3 python/examples/17_video_link/video_link.py --power-mw 200 --digital
 ```
 
 `--power-mw` is the video transmitter power (25 mW: snow from about 500 m). You need a running world: start the
-viewer, which hosts one on `ws://127.0.0.1:9110` (or `rotonyx-world-server` without a window: flat ground, no
-buildings, so only distance counts). Another world: pass its address, e.g. `ws://192.168.1.20:9110/`, or set
+viewer, which hosts one on `ws://127.0.0.1:9110` (or `rotonyx-world-server --place LAT,LON` without a window; without
+`--place` the ground is flat, no buildings, so only distance counts). Another world: pass its address, e.g. `ws://192.168.1.20:9110/`, or set
 `ROTONYX_WORLD`. Ctrl+C ends the script; its entities leave with it.

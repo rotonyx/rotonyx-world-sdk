@@ -18,4 +18,4 @@ python3 python/examples/13_weather/weather.py --wind 8 --from 270     # 8 m/s fr
 python3 python/examples/13_weather/weather.py --temp 30 --qnh 1005 --turbulence 2
 ```
 
-You need a running world: start the viewer, which hosts one on `ws://127.0.0.1:9110` (or `rotonyx-world-server` without a window). Another world: pass its address, e.g. `ws://192.168.1.20:9110/`, or set `ROTONYX_WORLD`. Ctrl+C ends the script; its entities leave with it.
+You need a running world: start the viewer, which hosts one on `ws://127.0.0.1:9110` (or `rotonyx-world-server --place LAT,LON` without a window: the same real world). Another world: pass its address, e.g. `ws://192.168.1.20:9110/`, or set `ROTONYX_WORLD`. Ctrl+C ends the script; its entities leave with it.
