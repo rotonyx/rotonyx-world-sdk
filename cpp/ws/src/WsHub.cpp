@@ -5,6 +5,7 @@
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <poll.h>
+#include <sys/eventfd.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -88,7 +89,18 @@ std::string websocket_accept(const std::string& key) {
     return base64(h.data(), h.size());
 }
 
-WsHub::~WsHub() { shutdown(); }
+WsHub::WsHub() : wake_fd_(::eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC)) {}
+
+WsHub::~WsHub() {
+    shutdown();
+    if (wake_fd_ >= 0) ::close(wake_fd_);
+}
+
+void WsHub::wake() {
+    const std::uint64_t one = 1;
+    if (wake_fd_ < 0) return;
+    [[maybe_unused]] const auto n = ::write(wake_fd_, &one, sizeof one);
+}
 
 bool WsHub::listen(const std::string& bind, std::uint16_t port, std::string* error) {
     shutdown();
@@ -125,11 +137,16 @@ void WsHub::poll(int timeout_ms) {
     std::vector<pollfd> fds;
     std::vector<ClientId> ids;
     fds.push_back({listen_fd_, POLLIN, 0});
+    fds.push_back({wake_fd_, POLLIN, 0});
     for (auto& [id, c] : clients_) {
         fds.push_back({c.fd, static_cast<short>(POLLIN | (c.tx.empty() ? 0 : POLLOUT)), 0});
         ids.push_back(id);
     }
     if (::poll(fds.data(), fds.size(), timeout_ms) <= 0) return;
+    if (fds[1].revents & POLLIN) {
+        std::uint64_t n = 0;
+        [[maybe_unused]] const auto r = ::read(wake_fd_, &n, sizeof n);
+    }
 
     if (fds[0].revents & POLLIN) {
         for (;;) {
@@ -152,7 +169,7 @@ void WsHub::poll(int timeout_ms) {
         const auto it = clients_.find(ids[i]);
         if (it == clients_.end()) continue;
         Client& c = it->second;
-        const short ev = fds[i + 1].revents;
+        const short ev = fds[i + 2].revents;
         if (ev & (POLLERR | POLLHUP | POLLNVAL) && !(ev & POLLIN)) {
             dead.push_back(ids[i]);
             continue;

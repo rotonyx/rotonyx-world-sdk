@@ -25,7 +25,7 @@ public:
     };
     static constexpr std::size_t kMaxQueue = 16u << 20;  // bytes queued for sending to one client
 
-    WsHub() = default;
+    WsHub();
     ~WsHub();
     WsHub(const WsHub&) = delete;
     WsHub& operator=(const WsHub&) = delete;
@@ -36,8 +36,11 @@ public:
     void set_handlers(Handlers h) { h_ = std::move(h); }
     void set_max_message(std::size_t bytes) { max_message_ = bytes; }
 
-    // One pass: accept new clients, read, write. Waits for events up to timeout_ms.
+    // One pass: accept new clients, read, write. Waits for events up to timeout_ms, or until wake().
     void poll(int timeout_ms);
+    // From any thread: end the current or the next poll() wait at once (the owner has other work, e.g. messages from
+    // participants in the same process).
+    void wake();
     void send(ClientId id, std::string_view data, bool binary);
     void close(ClientId id);           // close (after the queue is sent)
     std::size_t clients() const { return clients_.size(); }
@@ -59,6 +62,7 @@ private:
     void drop(ClientId id);
 
     int listen_fd_ = -1;
+    int wake_fd_ = -1;                 // eventfd: wake() writes, poll() waits on it and drains it
     std::uint16_t port_ = 0;
     std::size_t max_message_ = 4u << 20;
     ClientId next_ = 1;
