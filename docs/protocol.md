@@ -236,7 +236,7 @@ header (40 bytes)
   u64  world_seed
   u8   hash[16]
 section (repeated)
-  u32  tag        four letters: 'HGT ', 'CLS ', 'LINE', 'AREA', 'BLDG', 'HOUS', 'PROP', 'POWR', 'STRC'
+  u32  tag        four letters: 'HGT ', 'CLS ', 'KOPP', 'LINE', 'AREA', 'BLDG', 'HOUS', 'PROP', 'POWR', 'STRC'
   u16  flags      bit 0: deflate (zlib)
   u16  format     version of this section's layout
   u32  bytes      length that follows
@@ -258,6 +258,11 @@ A section appears at most once; unknown tags are skipped. Sections are deflated 
 - `CLS ` land cover: `u16 n, u16 div`, then `n × n` `u8` classes at the cover nodes (step = height step / div), same
   order and shared edges (10 trees, 20 shrubs, 30 grass, 40 cropland, 50 built-up, 51 built-up with mapped buildings,
   60 bare, 70 snow, 80 water, 90 wetland, 95 mangroves, 100 moss; 0 unknown).
+- `KOPP` climate: `u16 n, u16 every`, then `n × n` `u8` Köppen–Geiger classes at every `every`-th height node
+  (the reference server: every 16, 240 m; `n` 5), same order and shared edges. Classes as in the Köppen–Geiger maps of
+  Beck et al. 2023: 0 sea or unknown, 1 Af, 2 Am, 3 Aw, 4 BWh, 5 BWk, 6 BSh, 7 BSk, 8–10 Cs a–c, 11–13 Cw a–c,
+  14–16 Cf a–c, 17–20 Ds a–d, 21–24 Dw a–d, 25–28 Df a–d, 29 ET, 30 EF. The climate picks the plants and ground
+  colours of a place (which trees the placement rule puts there). A chunk without it is temperate.
 - **Level 1 (the far ground).** A chunk of `far_size_m` (3840 m) carries only `HGT ` (`u16 65, u16 0`, then 65 × 65
   **`f32`** z down, 60 m apart) and `CLS ` (`u16 65, u16 1`, then 65 × 65 `u8` classes at the same nodes), same order
   and shared edges. Coarse heights and land cover to ±23 km for drawing the horizon; nothing to collide with.
@@ -282,7 +287,7 @@ A section appears at most once; unknown tags are skipped. Sections are deflated 
 - `STAT` railway stations: `u32 count`, per station `f32 n, e`; then platforms: `u32 count`, per platform
   `u32 m, m × f32`.
 
-**Trees are never sent**: their placement is a rule (a hash of the place, the seed and the land cover), the same on
+**Trees are never sent**: their placement is a rule (a hash of the place, the seed, the land cover and the climate), the same on
 the server (for solids) and in the viewer (for drawing).
 
 ## 10. Bodies the server moves (version 2)
