@@ -265,7 +265,7 @@ A section appears at most once; unknown tags are skipped. Sections are deflated 
   colours of a place (which trees the placement rule puts there). A chunk without it is temperate.
 - **Level 1 (the far ground).** A chunk of `far_size_m` (3840 m) carries only `HGT ` (`u16 65, u16 0`, then 65 × 65
   **`f32`** z down, 60 m apart) and `CLS ` (`u16 65, u16 1`, then 65 × 65 `u8` classes at the same nodes), same order
-  and shared edges. Coarse heights and land cover to ±23 km for drawing the horizon; nothing to collide with.
+  and shared edges, and optionally `KOPP` (`u16 5, u16 16`: a climate class every 16 nodes, 960 m). Coarse heights and land cover to ±23 km for drawing the horizon; nothing to collide with.
 - `LINE` roads, rails, streams, bridge lines: `u32 count`, then per line `u8 kind, u8 lanes, u8 oneway,
   u8 bridge, u8 service, u8 0, u16 0, f32 width_m, u32 m, m × f32` (points n, e, … m NED). Kinds: 1 asphalt, 2 dirt,
   3 path, 4 rail, 5 stream, 8 highway, 9 bridge. A line is in every chunk its bounding box touches.
