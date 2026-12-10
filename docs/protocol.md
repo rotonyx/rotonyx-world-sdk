@@ -221,7 +221,7 @@ chunks on disk by hash and asks only for what it does not have.
 | Message | Direction | Body |
 |---|---|---|
 | `interest` | participant → server | `{pos: [n, e, d], radius, far_radius?}` — where this participant needs the world (a viewer: its camera, ≤ 4 a second or on a jump). Radius ≤ 20 km, far ≤ 50 km. Physics participants need not send it: the server follows their entities. |
-| `chunks` | server → participant | `{region: {i0, j0, count, n, e, size_m, rev}, chunks: [{key: [level, i, j], hash, bytes}]}` — the region around the interest: `count × count` chunks from `(i0, j0)`, centred at (`n`, `e`). `hash` is 32 hex digits. Sent after `interest` and again whenever the region changes (a new `rev`); the reference server lists the 8 × 8 chunks around the interest (the inner part of its region there). |
+| `chunks` | server → participant | `{region: {i0, j0, count, n, e, size_m, rev}, chunks: [{key: [level, i, j], hash, bytes}]}` — the region around the interest: `count × count` chunks from `(i0, j0)`, centred at (`n`, `e`). `hash` is 32 hex digits. Sent after `interest` and again whenever the region changes (a new `rev`); the reference server lists the 8 × 8 chunks around the interest (the inner part of its region there). With the far ground (level 1) the same list carries its chunks too and the message has `far: {i0, j0, count, size_m}`: `count × count` level 1 chunks from (`i0`, `j0`), the reference server 12 × 12 of 3840 m. |
 | `want` | participant → server | `{hashes: [...]}` (≤ 256) — send these chunks. The result says `{sending, missing}` (a hash of a region that has changed meanwhile is missing: the new index is on its way); then the binary chunk frames follow, nearest to the interest first. |
 
 **Chunk frame** (binary, little-endian), told from pose frames by the magic:
@@ -258,6 +258,9 @@ A section appears at most once; unknown tags are skipped. Sections are deflated 
 - `CLS ` land cover: `u16 n, u16 div`, then `n × n` `u8` classes at the cover nodes (step = height step / div), same
   order and shared edges (10 trees, 20 shrubs, 30 grass, 40 cropland, 50 built-up, 51 built-up with mapped buildings,
   60 bare, 70 snow, 80 water, 90 wetland, 95 mangroves, 100 moss; 0 unknown).
+- **Level 1 (the far ground).** A chunk of `far_size_m` (3840 m) carries only `HGT ` (`u16 65, u16 0`, then 65 × 65
+  **`f32`** z down, 60 m apart) and `CLS ` (`u16 65, u16 1`, then 65 × 65 `u8` classes at the same nodes), same order
+  and shared edges. Coarse heights and land cover to ±23 km for drawing the horizon; nothing to collide with.
 - `LINE` roads, rails, streams, bridge lines: `u32 count`, then per line `u8 kind, u8 lanes, u8 oneway,
   u8 bridge, u8 service, u8 0, u16 0, f32 width_m, u32 m, m × f32` (points n, e, … m NED). Kinds: 1 asphalt, 2 dirt,
   3 path, 4 rail, 5 stream, 8 highway, 9 bridge. A line is in every chunk its bounding box touches.
