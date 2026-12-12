@@ -308,6 +308,11 @@ void WsHub::send(ClientId id, std::string_view data, bool binary) {
     frame(c, binary ? 0x2 : 0x1, data);
 }
 
+std::size_t WsHub::queued(ClientId id) const {
+    const auto it = clients_.find(id);
+    return it == clients_.end() ? 0 : it->second.tx.size();
+}
+
 void WsHub::close(ClientId id) {
     const auto it = clients_.find(id);
     if (it == clients_.end()) return;

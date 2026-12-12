@@ -42,6 +42,9 @@ public:
     // participants in the same process).
     void wake();
     void send(ClientId id, std::string_view data, bool binary);
+    // Bytes waiting in the client's queue: a sender of bulk data (world chunks) paces itself by it instead of
+    // running into kMaxQueue.
+    std::size_t queued(ClientId id) const;
     void close(ClientId id);           // close (after the queue is sent)
     std::size_t clients() const { return clients_.size(); }
     void shutdown();
