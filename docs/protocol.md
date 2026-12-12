@@ -236,7 +236,7 @@ header (40 bytes)
   u64  world_seed
   u8   hash[16]
 section (repeated)
-  u32  tag        four letters: 'HGT ', 'CLS ', 'KOPP', 'LINE', 'AREA', 'BLDG', 'HOUS', 'PROP', 'POWR', 'STRC'
+  u32  tag        four letters: 'HGT ', 'CLS ', 'KOPP', 'LINE', 'AREA', 'BLDG', 'GRND', 'HOUS', 'PROP', 'POWR', 'STRC'
   u16  flags      bit 0: deflate (zlib)
   u16  format     version of this section's layout
   u32  bytes      length that follows
@@ -272,8 +272,14 @@ A section appears at most once; unknown tags are skipped. Sections are deflated 
 - `AREA` water areas: `u32 count`, then per area `u32 rings`, per ring `u32 m, m × f32` (n, e …; even-odd).
   In every chunk its box touches.
 - `BLDG` buildings: `u32 count`, then per building `f32 height_m, f32 min_height_m, u8 imagery, u8 church,
-  u16 0`, rings as in `AREA` (outer ring first, then courtyards). In the chunk of its centroid. The viewer stands it on
+  u8 use, u8 0` (use = what the map says the building is: 0 not said, 1 house, 2 apartments, 3 garage, 4 shed, 5 barn,
+  6 industrial, 7 commercial, 8 church, 9 hangar, 10 greenhouse, 11 roof on posts, 12 public, 13 station, 14 temple), rings as in `AREA` (outer ring first, then courtyards). In the chunk of its centroid. The viewer stands it on
   the terrain itself (base = lowest corner, top = mean ground − height).
+- `GRND` ground areas with their own surface (optional): `u32 count`, then per area `u8 kind (10 car park, 11 pitch,
+  12 pool), u8 variant (car park: the direction of its rows in eighths of a half turn from east towards north; pitch:
+  the sport — 1 football, 2 tennis, 3 basketball, 4 baseball, 5 running track, 6 other hard, 7 other grass), u16 0`,
+  rings as in `AREA`. In every chunk its box touches. The viewer draws them into its road raster under the water and
+  the lines.
 - `PROP` street props: `u32 count`, then `u8 type (0 car, 1 lamp, 2 fence), u8 style, u16 0, f32 n, e, z,
   yaw, tone, size`.
 - `POWR` power line objects (a span with all its wires, or a tower): `u32 count`, then `u64 id, f64 base
