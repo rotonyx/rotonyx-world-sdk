@@ -317,7 +317,11 @@ the server (for solids) and in the viewer (for drawing).
 [x, y, z] the top of its suspension in the entity's axes, radius, width, steer, drive, handbrake}`), and optionally
 `travel_m` (0.25), `spring_hz` (1.5), `damping` (0.5), `engine_nm` (400), `rpm_max` (6000), `brake_nm` (1500),
 `handbrake_nm` (4000), `steer_max_deg` (35). The server does the wheels on the ground and the world, the suspension,
-the engine and gears, the brakes and tyre grip. Flying machines are never driven by the server: they are their
+the engine and gears, the brakes and tyre grip. A wheel may name joint nodes of the entity that the server then moves
+in the poses it sends (all optional): `travel_joint` — a `slider`: how far the wheel hangs below the top of its
+suspension, m; `steer_joint` — a `hinge`: the steering angle, rad, + = right about the down axis; `spin_joint` — a
+`spin`: the rolling rate, rad/s, + = forward (give the node the axis `[0, -1, 0]`). Put the wheel's model on those
+nodes and it rides its suspension, steers and rolls. Flying machines are never driven by the server: they are their
 owner's physics.
 
 What the server's bodies collide with: the ground, the world's solid objects (buildings, houses, trees, fences, lamps,

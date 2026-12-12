@@ -396,6 +396,9 @@ EntitySpec entity_from_json(const json& j, const Limits& limits) {
                     w.pos = arr<3>(wj, "pos", Vec3d{});
                     w.radius = num(wj, "radius", w.radius), w.width = num(wj, "width", w.width);
                     w.steer = flag(wj, "steer", false), w.drive = flag(wj, "drive", true), w.handbrake = flag(wj, "handbrake", false);
+                    for (const auto& [key, to] : {std::pair{"travel_joint", &w.travel_joint}, std::pair{"steer_joint", &w.steer_joint}, std::pair{"spin_joint", &w.spin_joint}})
+                        if (const json& nj = field(wj, key); nj.is_string()) *to = nj.get<std::string>();
+                        else if (!nj.is_null()) fail("bad_message", std::string("a wheel's ") + key + " is a node's name");
                     if (!(w.radius > 0.02 && w.radius < 3.0) || !(w.width > 0.01 && w.width < 2.0)) fail("bad_message", "wheel radius 0.02…3 m, width 0.01…2 m");
                     v.wheels.push_back(w);
                 }
@@ -480,9 +483,13 @@ json to_json(const EntitySpec& e) {
                         {"restitution", e.physics->restitution}};
         if (const auto& v = e.physics->vehicle) {
             json ws = json::array();
-            for (const Wheel& w : v->wheels)
+            for (const Wheel& w : v->wheels) {
                 ws.push_back({{"pos", vec(w.pos)}, {"radius", w.radius}, {"width", w.width}, {"steer", w.steer}, {"drive", w.drive},
                               {"handbrake", w.handbrake}});
+                if (!w.travel_joint.empty()) ws.back()["travel_joint"] = w.travel_joint;
+                if (!w.steer_joint.empty()) ws.back()["steer_joint"] = w.steer_joint;
+                if (!w.spin_joint.empty()) ws.back()["spin_joint"] = w.spin_joint;
+            }
             j["physics"]["vehicle"] = {{"wheels", ws}, {"travel_m", v->travel_m}, {"spring_hz", v->spring_hz}, {"damping", v->damping},
                                        {"engine_nm", v->engine_nm}, {"rpm_max", v->rpm_max}, {"brake_nm", v->brake_nm},
                                        {"handbrake_nm", v->handbrake_nm}, {"steer_max_deg", v->steer_max_deg}};

@@ -25,6 +25,7 @@ what the example shows, how to run it, and which calls it uses.
 | 18 | [A drone on a path](18_drone_path/README.md) | a drone flying a formula | own |
 | 19 | [A drone's video link](19_video_link/README.md) | camera noise: the `interference` effect, its level set by the owner | — |
 | 20 | [Camera effects](20_camera_effects/README.md) | every camera effect side by side: lens, analog / digital noise, declared vs live level, a stack | — |
+| 21 | [A monster truck](21_monster_truck/README.md) | suspension seen at work: the server moves each wheel's slider, steering hinge and spin; logs and old cars to drive over | built-in vehicle |
 
 **Physics**: *built-in* — the server moves the entity (gravity, the ground, the world, other bodies, pushes); you
 spawn it with `"physics": "server"` and send at most forces or a vehicle's controls. *Own* — your script moves it by

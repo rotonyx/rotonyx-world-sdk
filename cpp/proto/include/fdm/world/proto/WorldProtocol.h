@@ -166,6 +166,10 @@ struct Wheel {
     bool steer = false;           // turns with steer
     bool drive = true;            // the engine turns it
     bool handbrake = false;       // the handbrake holds it
+    // Joint nodes of the entity the server moves with this wheel (names; empty = none): a slider — how far the wheel
+    // hangs below the top of its suspension, m; a hinge — its steering angle, rad (+ = right, about the down axis);
+    // a spin — its rolling rate, rad/s (+ = forward: give the node the axis (0, −1, 0)).
+    std::string travel_joint, steer_joint, spin_joint;
 };
 struct Vehicle {
     std::vector<Wheel> wheels;    // 2 … 8

@@ -25,7 +25,8 @@ python3 python/examples/08_car_builtin/car.py --manual     # you drive: W/S, A/D
 python3 python/examples/08_car_builtin/car.py --at 300,-200
 ```
 
-The wheels are drawn but do not turn yet: the server does not send wheel angles.
+The wheels here are drawn fixed to the body, to keep the example short. The server can move them — suspension,
+steering and rolling as joints: see example 21, the monster truck.
 
 You need a running world: start the viewer, which hosts one on `ws://127.0.0.1:9110` (or `rotonyx-world-server
 --place LAT,LON` without a window). Another world: pass its address, e.g. `ws://192.168.1.20:9110/`, or set
