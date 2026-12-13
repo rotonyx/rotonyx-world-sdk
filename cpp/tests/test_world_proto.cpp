@@ -3,6 +3,7 @@
 #include <limits>
 #include <string>
 
+#include "fdm/world/proto/Canvas.h"
 #include "fdm/world/proto/WorldProtocol.h"
 
 using namespace fdm::wp;
@@ -444,4 +445,26 @@ TEST_CASE("world protocol v2: force, impulse, velocity and contact", "[world][pr
     CHECK(cb.kind == "tree");
     CHECK(cb.impulse[0] == -30.0);
     CHECK(cb.time == 12.5);
+}
+
+TEST_CASE("canvas: the builders make the items of protocol section 5", "[canvas]") {
+    namespace cv = fdm::world_proto::canvas;
+    const auto t = cv::text(0.05, 0.08, "HOLD", 0.03, "#ffffff", "right", "mono-bold");
+    CHECK(t["type"] == "text");
+    CHECK(t["font"] == "mono-bold");
+    CHECK(t["align"] == "right");
+    CHECK_FALSE(cv::text(0, 0, "x").contains("font"));        // the default font is not written
+    const auto p = cv::polygon({{0, 0}, {1, 0}, {0, 1}});
+    CHECK(p["points"].size() == 6);
+    const auto g = cv::group(0.5, 0.5, nlohmann::json::array({cv::line(-0.1, 0, 0.1, 0), cv::arc(0, 0, 0.1, -135, 135)}), -30.0);
+    CHECK(g["rotate"] == -30.0);
+    CHECK(g["items"].size() == 2);
+    CHECK_FALSE(g.contains("scale"));
+    const auto m = cv::overlay(7, "fpv", nlohmann::json::array({g}), 2.0);
+    CHECK(m["type"] == "overlay");
+    CHECK(m["kind"] == "canvas");
+    CHECK(m["entity_id"] == 7);
+    CHECK(m["data"]["ttl"] == 2.0);
+    CHECK(m["data"]["items"][0]["type"] == "group");
+    CHECK_FALSE(cv::overlay(7, "", nlohmann::json::array())["data"].contains("ttl"));
 }
