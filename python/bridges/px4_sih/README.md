@@ -53,6 +53,19 @@ firmware's own estimate, GPS and filter errors included — and says so.
 
 ## Tested
 
-Against a synthetic PX4-style MAVLink stream (`python/tests/bridges_test.py`): message contents and port numbers
-follow the PX4 sources, but this bridge has not yet been run against a live PX4 build. The shared MAVLink code is
-the one the ArduPilot bridge runs live.
+Live against PX4 1.16.0 (`make px4_sitl`, airframe `sihsim_quadx`) on a world server built from data files: the pose
+came from the truth message (`HIL_STATE_QUATERNION`) at 49 poses a second, the home position from the environment
+put the aircraft on the world's spawn point with the two ground levels equal, `commander takeoff` and `commander
+land` showed as a climb of 3 m with the four rotors turning and a landing, and the OSD reached the FPV camera.
+Release 1.16.0 has no `px4_sitl_sih` target yet: use `make px4_sitl sihsim_quadx`; it takes the altitude from
+`PX4_HOME_ALT` too. Without the interactive shell:
+
+```bash
+PX4_HOME_LAT=… PX4_HOME_LON=… PX4_HOME_ALT=… PX4_SYS_AUTOSTART=10040 PX4_SIM_MODEL=sihsim_quadx \
+    ./build/px4_sitl_default/bin/px4 -d          # in the PX4 source tree, after `make px4_sitl`
+./build/px4_sitl_default/bin/px4-commander takeoff
+```
+
+The other airframes (aeroplane, VTOL, tailsitter, hexacopter) and other PX4 releases were not run; the synthetic
+stream of `python/tests/bridges_test.py` covers the message handling. A shallow clone of PX4 fails its version step
+(no NuttX tags): `git -C platforms/nuttx/NuttX/nuttx tag nuttx-10.3.0` gets the build through.
