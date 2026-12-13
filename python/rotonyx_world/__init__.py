@@ -97,13 +97,26 @@ def gltf(path_or_url):
     return {"gltf": os.path.abspath(path_or_url)}
 
 
-# ---- 2D drawing over the view (overlay kind "hud"): x, y, sizes are shares of the screen (0..1, y down) ----
+# ---- the 2D canvas over the view (overlay kind "canvas"; docs/canvas.md) ----
+# Your own drawing for whoever looks at your entity: an OSD, gauges, a cockpit. The world draws nothing of this kind
+# by itself. At the top level x and y are shares of the screen (0..1, x right, y down); sizes, widths and radii are
+# shares of the screen HEIGHT. Inside a group() everything is in shares of the screen height from the group's origin,
+# so a drawing keeps its shape on any screen. Colours: "#rrggbb" or "#rrggbbaa". Items are drawn in their order.
 
-def text(x, y, s, size=0.03, color="#ffffff", align="left"):
-    return {"type": "text", "x": x, "y": y, "text": str(s), "size": size, "color": color, "align": align}
+def text(x, y, s, size=0.03, color="#ffffff", align="left", font="sans", outline=True):
+    """Text; (x, y) is the start of its baseline (align: left, center, right — which point of the text x is).
+    font: "sans", "mono", "mono-bold" (a mono character is 0.6 of `size` wide). outline: a dark edge around the
+    letters, readable over any picture."""
+    it = {"type": "text", "x": x, "y": y, "text": str(s), "size": size, "color": color, "align": align}
+    if font != "sans":
+        it["font"] = font
+    if not outline:
+        it["outline"] = False
+    return it
 
 
 def bar(x, y, w, h, value, color="#2ecc71"):
+    """A frame filled from the left by value 0..1."""
     return {"type": "bar", "x": x, "y": y, "w": w, "h": h, "value": value, "color": color}
 
 
@@ -115,37 +128,61 @@ def line(x, y, x2, y2, color="#ffffff", width=0.002):
     return {"type": "line", "x": x, "y": y, "x2": x2, "y2": y2, "color": color, "width": width}
 
 
+def polyline(points, color="#ffffff", width=0.002, closed=False):
+    """A line through points: [(x, y), ...] or a flat [x, y, x, y, ...]; at most 512 points."""
+    return {"type": "polyline", "points": _flat(points), "color": color, "width": width, "closed": closed}
+
+
+def polygon(points, color="#ffffff"):
+    """A filled shape: its outline as points (not self-crossing)."""
+    return {"type": "polygon", "points": _flat(points), "color": color}
+
+
 def circle(x, y, r, color="#ffffff", fill=False, width=0.002):
     return {"type": "circle", "x": x, "y": y, "r": r, "color": color, "fill": fill, "width": width}
 
 
-def osd(*, armed=False, mode="", alt=None, climb=None, speed=None, vbat=None, cells=0, amps=None, mah=None,
-        armed_time=0.0, gps=None, home=None, lines=(), warnings=()):
-    """Body of an `osd` overlay (World.osd): the picture in a pilot's goggles, drawn by the viewer (protocol section
-    5). Everything is optional; what you leave out is not drawn.
+def arc(x, y, r, start, end, color="#ffffff", width=0.002):
+    """A part of a circle between two angles, degrees clockwise from "up" (a gauge's scale)."""
+    return {"type": "arc", "x": x, "y": y, "r": r, "from": start, "to": end, "color": color, "width": width}
 
-    alt m above the start, climb m/s up, speed m/s over the ground (None: a dash); vbat V of the pack and its cells
-    in series; amps A, mah used; armed_time s. gps: {"sats", "fix", "lat", "lon"}. home: (distance m, bearing to it in
-    degrees from north). lines: your own rows of text on the left (airspeed, throttle...); warnings: rows that blink
-    in the middle. The viewer adds the compass strip and the horizon from the pose."""
-    o = {"armed": bool(armed), "mode": mode, "selected_mode": "" if armed else mode, "armed_time": armed_time,
-         "alt": alt, "climb": climb, "speed": speed, "nav_source": "fc",
-         "gps": {"present": False}, "home": {"set": False}}
-    if vbat is not None:
-        o["vbat"], o["cell"] = vbat, (vbat / cells if cells else 0.0)
-    if amps is not None:
-        o["amps"], o["mah"] = amps, mah or 0.0
-    if gps is not None:
-        o["gps"] = {"present": True, "healthy": True, "sats": int(gps.get("sats", 0)), "fix": bool(gps.get("fix")),
-                    "fix_ever": bool(gps.get("fix_ever", gps.get("fix"))), "lat": gps.get("lat", 0.0),
-                    "lon": gps.get("lon", 0.0)}
-    if home is not None:
-        o["home"] = {"set": True, "distance": home[0], "direction_deg": home[1]}
-    if lines:
-        o["lines"] = [str(x) for x in lines]
-    if warnings:
-        o["warnings"] = [str(x) for x in warnings]
-    return {"format": "rotonyx/osd", "version": 2, "osd": o}
+
+def image(x, y, src, w=0.0, h=0.0, color=None):
+    """A picture with its top-left corner at (x, y). src: a file path on the viewer's computer, or the picture itself
+    as "data:image/png;base64,..." (image_data(path) makes one; also jpeg, webp; at most 4 MB). Give w or h and the
+    other follows the picture's proportions. color tints it (and "#ffffff80" makes it half transparent)."""
+    it = {"type": "image", "x": x, "y": y, "src": src, "w": w, "h": h}
+    if color is not None:
+        it["color"] = color
+    return it
+
+
+def image_data(path):
+    """A picture file as a data: source for image() — it travels inside the drawing, so keep it small (an icon, a
+    gauge face) or send the drawing that carries it rarely."""
+    import base64
+    kind = {"png": "png", "jpg": "jpeg", "jpeg": "jpeg", "webp": "webp"}[os.path.splitext(path)[1][1:].lower()]
+    with open(path, "rb") as f:
+        return f"data:image/{kind};base64," + base64.b64encode(f.read()).decode()
+
+
+def group(x, y, items, rotate=0.0, scale=1.0):
+    """Items in a frame of their own: its origin at (x, y) of the parent, turned `rotate` degrees clockwise and
+    scaled. Inside, x, y and all sizes are shares of the screen HEIGHT — a square stays a square. Anchor a group at a
+    corner (0, 0), (1, 0), (0, 1), (1, 1) or the middle (0.5, 0.5) of the screen and draw around it."""
+    it = {"type": "group", "x": x, "y": y, "items": list(items)}
+    if rotate:
+        it["rotate"] = rotate
+    if scale != 1.0:
+        it["scale"] = scale
+    return it
+
+
+def _flat(points):
+    points = list(points)
+    if points and isinstance(points[0], (tuple, list)):
+        return [float(v) for p in points for v in p[:2]]
+    return [float(v) for v in points]
 
 
 def run(main):
@@ -464,17 +501,20 @@ class World:
         await self.send({"type": "effect", "entity_id": entity_id, "camera": camera, "effect": "interference",
                          "params": params})
 
-    async def osd(self, entity_id, body, camera):
-        """Show a pilot's OSD (a body from osd(...)) to whoever looks through this camera of your entity. Like hud:
-        send it a few times a second; it goes away 2 s after the last one."""
-        await self.send({"type": "overlay", "entity_id": entity_id, "camera": camera, "kind": "osd", "data": body})
+    async def canvas(self, entity_id, items, camera="", ttl=0.0):
+        """Draw on the 2D canvas over the view of whoever looks at your entity: items made by text(...), line(...),
+        polygon(...), image(...), group(...) and the others (docs/canvas.md). camera "" = any camera of the entity
+        and the third-person view; a camera's name = only through that camera. Replaces your previous drawing for
+        that camera; [] clears it. Viewers get it only while they look at the entity, so send it again a few times a
+        second. ttl: seconds after which a viewer drops the drawing if no new one came (0 = it stays)."""
+        data = {"items": list(items)}
+        if ttl > 0.0:
+            data["ttl"] = ttl
+        await self.send({"type": "overlay", "entity_id": entity_id, "camera": camera, "kind": "canvas", "data": data})
 
     async def hud(self, entity_id, items, camera=""):
-        """Draw 2D items (text(...), bar(...), rect(...), line(...), circle(...)) over the view of whoever looks at
-        your entity (camera "" = any camera and the third-person view). Replaces the previous drawing; [] clears it.
-        Viewers get it only while they look at the entity: send it a few times a second."""
-        await self.send({"type": "overlay", "entity_id": entity_id, "camera": camera, "kind": "hud",
-                         "data": {"items": list(items)}})
+        """The old name of canvas()."""
+        await self.canvas(entity_id, items, camera)
 
     # ---- poses ----
 

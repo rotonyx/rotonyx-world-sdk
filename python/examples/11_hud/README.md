@@ -3,7 +3,8 @@
 A weather station whose HUD shows a clock, temperature and pressure gauges, a live graph and a wind
 compass from the session weather.
 
-`w.hud(entity, items)` draws over the view of anyone looking at that entity. Positions are shares of the screen
+`w.canvas(entity, items)` (`w.hud` is its old name) draws on the 2D canvas over the view of anyone looking at that
+entity; the whole of the canvas — groups, shapes, pictures — is in [docs/canvas.md](../../../docs/canvas.md) and example 22. Positions are shares of the screen
 (0..1 from the top-left), text and line sizes are shares of its height, colours are `#rrggbb` or `#rrggbbaa`. Each
 call replaces the drawing: send it a few times a second.
 

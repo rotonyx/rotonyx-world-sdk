@@ -30,7 +30,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 import bridge_common as bc  # noqa: E402
 import fgfdm  # noqa: E402
-from rotonyx_world import World, osd as osd_body, run, url_from_args, yaw_quat  # noqa: E402
+from rotonyx_world import World, run, url_from_args, yaw_quat  # noqa: E402
+from rotonyx_osd import data as osd_body  # noqa: E402
 
 HZ = 60
 FT, KT = bc.FT, bc.KT
@@ -325,7 +326,7 @@ async def bridge(args, report=None):
                 if s["running"] and flying_since is None:
                     flying_since = t
                 body = osd(s, flight, start, t - flying_since if flying_since is not None else 0.0, world_agl)
-                await w.osd(me, body, bc.FPV)
+                await bc.show_osd(w, me, body, s["quat"], bc.fpv_fov(entity))
                 if report is not None:
                     report.update(entity=me, state=s, pos=(n, e, d), osd=body, world_agl=world_agl, flight=flight, place=place)
             if args.seconds and t > args.seconds:

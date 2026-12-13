@@ -12,6 +12,7 @@ from collections import deque
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from rotonyx_world import camera, node, primitive  # noqa: E402
+import rotonyx_osd  # noqa: E402
 
 EARTH_R = 6371000.0     # m, the sphere the SDK's World.to_ned uses
 FT = 0.3048             # m in a foot
@@ -303,7 +304,17 @@ def light_aircraft(name):
                         camera("tail", (-4.3, 0, -1.9), fov_deg=70, pitch_deg=-8)]}
 
 
-# ---- the FPV camera's OSD (the body is rotonyx_world.osd; sent with World.osd(entity, body, FPV)) ----
+# ---- the FPV camera's OSD: the bridge draws it itself on the world's 2D canvas (rotonyx_osd is the drawing) ----
+
+def fpv_fov(entity):
+    """The vertical field of view of the entity's FPV camera, degrees: the scale of the OSD's horizon."""
+    return next((float(c.get("fov_deg", 90.0)) for c in entity.get("cameras", []) if c.get("name") == FPV), 90.0)
+
+
+async def show_osd(w, entity_id, body, quat, fov_deg):
+    """Draw the pilot's OSD for whoever looks through the FPV camera; gone 2 s after the last call."""
+    await w.canvas(entity_id, rotonyx_osd.draw(body, quat=quat, fov_deg=fov_deg), FPV, ttl=2.0)
+
 
 def home_vector(home_lat, home_lon, lat, lon):
     """(distance m, bearing degrees from north) from (lat, lon) to home."""

@@ -15,7 +15,7 @@ only); the Python reference is `python/rotonyx_world`.
 | **Role** | `publisher` (places entities, streams their poses), `viewer` (draws, looks through cameras), `physics` (asks the world for ground and obstacles), `observer` (reads only). |
 | **Entity** | A thing a participant placed in the world. Exactly one owner. Only the owner changes or removes it. |
 | **Template** | An entity description sent once (`define`) and spawned many times by name. |
-| **Camera** | A view point on an entity: node, offset, field of view, effect stack, overlay. Every entity also has a third-person view that belongs to the viewer and is not described here. |
+| **Camera** | A view point on an entity: node, offset, field of view, effect stack, the owner's 2D drawing. Every entity also has a third-person view that belongs to the viewer and is not described here. |
 | **Focus** | The entity (and camera) a viewer is looking through. Input goes to the focus entity's owner only. |
 | **Session** | One run of a host: origin on Earth, clock, world seed. A host restart is a new session. |
 
@@ -128,7 +128,7 @@ A participant may own any number of entities. `update` replaces whole top-level 
 | `view` | owner → host → viewers | `{entity_id, camera}` — the owner asks to show this camera of its own entity. Viewers obey only while their focus is on an entity of that owner. |
 | `subscribe` | participant → host | `{keys: bool, mouse: bool, gamepad: bool}` — raw input wanted in addition to declared actions. |
 | `input` | viewer → host → owner | `{entity_id, viewer, action \| key \| axis, state: "press"|"release"|"repeat", value}`; mouse movement comes once a frame as axes `mouse_x`/`mouse_y` (pixels) while the viewer looks through one of the entity's cameras, to an owner subscribed with `mouse: true` |
-| `overlay` | owner → host → viewers | `{entity_id, camera, kind, data}` — drawn over that camera (`camera` `""` = any camera of the entity and the third-person view). Kinds: `osd` (`rotonyx/osd` v2 body, an FPV goggles picture) and `hud` (below). Viewers get it only while they look at the entity: owners resend it a few times a second. |
+| `overlay` | owner → host → viewers | `{entity_id, camera, kind, data}` — the owner's own drawing over that camera (`camera` `""` = any camera of the entity and the third-person view). The kind is `canvas` (below; `hud` is its old name and means the same). Viewers get it only while they look at the entity: owners resend it a few times a second. A viewer skips kinds it does not know. |
 | `effect` | owner → host → viewers | `{entity_id, camera, effect, params}` — live parameters of an effect the camera declares (`effect` = its `type`). The host refuses (`bad_message`) a camera or effect that is not declared and bad values (`interference`: `level` 0…1, `signal` analog/digital; missing fields come from the declaration, the host forwards them complete). Like overlays: viewers get it only while they look through that camera; owners resend it a few times a second; after 2 s without it a viewer falls back to the declared parameters. |
 | `action` | viewer → host → owner | `{entity_id, action}` — a menu action on the entity (e.g. `reset`). |
 | `watch` | host → owner | `{viewer, entity_id, camera, on}` — a viewer started looking at your entity or changed its camera (`on: true`; `camera` `""` = third person), or stopped looking at it (`on: false`: another entity, free flight, gone). A script can tell first person from third. |
@@ -141,30 +141,29 @@ digital: the picture breaks into blocks, the goggles' OSD stays on top). A camer
 a driver's view, a CCTV camera. Someone else's jammer does not set the level directly: it is a world fact the owner
 takes into its link (a later version).
 
-**`osd` overlay:** `data: {format: "rotonyx/osd", version: 2, osd: {...}}` — the picture in a pilot's goggles; the
-viewer lays it out. Every field of `osd` is optional, and what is missing is not drawn (a glider has no battery
-line):
+**The 2D canvas (`canvas` overlay):** `data: {items: [...], ttl}` replaces the owner's whole drawing for that camera
+(`[]` clears it); with `ttl` (seconds) a viewer drops the drawing that long after the last one came. **The world draws
+no OSD, gauge or panel of its own: every participant draws what its pilot needs** — a copter one OSD, an aeroplane
+another, a cockpit — and the viewer only shows the shapes. `docs/canvas.md` is the guide.
 
-| Field | Meaning |
+Items are drawn in their order. At the top level `x`, `y` are shares of the screen (0…1, x right, y down from the
+top-left); `size`, `width` and `r` are shares of the screen **height**. Inside a `group` every position and size is a
+share of the screen height from the group's origin. Colours are `#rrggbb` or `#rrggbbaa`.
+
+| Item | Fields |
 |---|---|
-| `armed`, `mode`, `selected_mode` | Motors armed; the flight mode shown while armed; the mode selected while disarmed (shown after `DISARMED`). |
-| `vbat`, `cell` | Battery, V: the pack and one cell. A cell under 3.5 V is drawn as low. |
-| `amps`, `mah` | Current, A, and used capacity, mAh. |
-| `alt`, `climb`, `speed` | Height above the start, m; climb, m/s up (drawn as an arrow); ground speed, m/s. `null`: a dash. |
-| `armed_time` | Flight timer, s. |
-| `gps` | `{present, healthy, sats, fix, fix_ever, lat, lon}`: satellites and coordinates; `present: false` hides them. |
-| `home` | `{set, distance, direction_deg}`: metres to home and the bearing to it from north, with `nav_source: "fc"` (the owner's own figures). |
-| `lines` | Up to 10 rows of the owner's own text in a column on the left: whatever else its pilot watches (airspeed, throttle, engine speed). |
-| `warnings` | Rows that blink in the middle of the picture. |
+| `text` | `x, y` (the start of the baseline), `text`, `size`, `color`, `align` left / center / right, `font` sans (default) / mono / mono-bold, `outline` (a dark edge, default true) |
+| `line` | `x, y, x2, y2, color, width` |
+| `polyline` | `points` `[x, y, x, y, …]` (≤ 512 points), `color`, `width`, `closed` |
+| `polygon` | `points` (the outline of a filled shape, not self-crossing), `color` |
+| `rect` | `x, y, w, h, color, fill, width` |
+| `circle` | `x, y, r, color, fill, width` |
+| `arc` | `x, y, r, from, to` (degrees clockwise from "up"), `color`, `width` |
+| `bar` | `x, y, w, h, value` 0…1, `color` — a frame filled from the left |
+| `image` | `x, y` (top-left), `src`, `w`, `h` (one may be 0: proportions kept), `color` (tint). `src`: a file path on the viewer's computer, or `data:image/png;base64,…` (also jpeg, webp; ≤ 4 MB) |
+| `group` | `x, y` (its origin, in the parent's units), `rotate` (degrees clockwise), `scale`, `items` |
 
-The viewer adds a compass strip and an artificial horizon from the entity's pose. A sibling `radio` object
-(`{rssi_dbm, lq, source, distance_m, tx_on, connected}`) adds the control link's lines.
-
-**`hud` overlay:** `data: {items: [...]}` replaces the whole drawing (`[]` clears it). Positions are shares of the
-screen (0…1, x right, y down from the top-left); `size`, `width` and `r` are shares of the screen height; colours
-`#rrggbb` or `#rrggbbaa`. Items: `{type: "text", x, y, text, size, color, align: left|center|right}`, `{type: "bar",
-x, y, w, h, value 0…1, color}`, `{type: "rect", x, y, w, h, color, fill, width}`, `{type: "line", x, y, x2, y2,
-color, width}`, `{type: "circle", x, y, r, color, fill, width}`. Unknown item types are skipped.
+Unknown item types and fields are skipped; a viewer draws at most 2,000 items of one drawing.
 
 Input reaches the owner of the focus entity only, and never the viewer's own keys (C, [, ], Tab, F, Esc, O, I) or the
 observer mode keys. `viewer` is the participant id of the viewer that produced the event.

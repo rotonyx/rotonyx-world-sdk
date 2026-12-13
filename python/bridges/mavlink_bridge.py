@@ -26,7 +26,8 @@ import time
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import bridge_common as bc  # noqa: E402
-from rotonyx_world import World, osd as osd_body, run, yaw_quat  # noqa: E402
+from rotonyx_world import World, run, yaw_quat  # noqa: E402
+from rotonyx_osd import data as osd_body  # noqa: E402
 
 HZ = 60                       # poses a second to the world
 ARMED = 128                   # HEARTBEAT.base_mode: MAV_MODE_FLAG_SAFETY_ARMED
@@ -381,7 +382,7 @@ async def bridge(args, title, start_hint, demo=None, report=None):
                     with state.lock:
                         body = state.osd(p, ground_alt, [f"AGL {agl:4.0f} m world", f"{autopilot.upper()} {source.split()[0]}"],
                                          ["NO DATA"] if fresh > 1.0 else [])
-                    await w.osd(me, body, bc.FPV)
+                    await bc.show_osd(w, me, body, q, bc.fpv_fov(entity))
                     if report is not None:
                         report.update(entity=me, pos=(n, e, d), quat=q, joints=rates, agl=agl, source=source, kind=kind,
                                       sent=sent, osd=body, place=place, delay=delay)

@@ -72,11 +72,13 @@ joints driven by the simulator's actuator outputs or engine speed. The model doe
 of the simulated airframe.
 
 **The OSD.** Every model has a camera called `fpv` (C in the viewer switches to it). Looking through it you get a
-pilot's OSD; the third-person view stays clean. It is one `osd` overlay sent ten times a second for that camera
-only (`rotonyx_world.osd(...)` builds it, `World.osd` sends it; protocol section 5): flight mode and armed state,
-battery voltage (pack and per cell), current and used capacity, height above the start, climb arrow, ground speed,
-flight timer, satellites and coordinates, distance and direction home, compass strip, artificial horizon — and a
-column of the bridge's own rows on the left: throttle, airspeed, vertical speed, GPS fix type and HDOP, engine
+pilot's OSD; the third-person view stays clean. **The bridge draws it itself**: the world has no OSD, only a 2D
+canvas every participant may draw on ([docs/canvas.md](../../docs/canvas.md)). `python/rotonyx_osd` is the drawing —
+text, lines and groups, about 200 lines — and `bridge_common.show_osd` sends it ten times a second for that camera
+only. Change it freely: it is your OSD. It shows the flight mode and armed state, battery voltage (pack and per
+cell), current and used capacity, height above the start, climb arrow, ground speed, flight timer, satellites and
+coordinates, distance and direction home, a compass strip and an artificial horizon from the aircraft's attitude —
+and a column of the bridge's own rows on the left: throttle, airspeed, vertical speed, GPS fix type and HDOP, engine
 speed, flaps, fuel, `AGL … m world`, where the pose comes from. What a simulator does not have is not drawn (JSBSim
 has no battery line).
 

@@ -12,10 +12,16 @@ Rules (user, 2026-12-09):
   over MAVLink (`mavlink_bridge.py`), JSBSim in-process or by native FDM packets (`jsbsim_fdm/`; the folder must not be
   called `jsbsim`: it would shadow the package). Shared: `bridge_common.py` (placement, smoothing, models, FPV OSD).
   `pymavlink` and `jsbsim` are LGPL, optional, installed by the user, imported only. Every bridge entity has a camera
-  `fpv`; the OSD (an `osd` overlay with the bridge's own `lines`) goes to that camera only (user rule, 2026-12-13).
+  `fpv`; the bridge draws its own OSD on the 2D canvas for that camera only (`rotonyx_osd` + `bc.show_osd`).
   Bridges pass samples on stamped with their own session time (no resampling); the viewer interpolates.
 - Python SDK clock: `World.sync()` (ping, on connect) -> `session_time()`; `send_poses` stamps session time. The
-  `osd` overlay body is in protocol section 5 (every field optional; `lines`, `warnings`), built by `osd(...)`.
+- **The world has no OSD (user decision 2026-12-13, final).** The protocol and the viewer know only a 2D canvas
+  (overlay kind `canvas`, old name `hud`; `docs/canvas.md`, protocol section 5): text, lines, polylines, polygons,
+  rects, circles, arcs, bars, images, groups (their contents in shares of the screen height, turned and scaled).
+  Every participant draws what its pilot needs. Python: `World.canvas(entity, items, camera, ttl)` and the item
+  builders in `rotonyx_world`; C++: `fdm/world/proto/Canvas.h`. `python/rotonyx_osd` is one pilot's OSD made of those
+  items (an example to copy, used by the bridges) — never put an OSD field, layout or message into the protocol; a
+  new need becomes a general canvas item. Start small, grow when asked. Example 22 (`22_canvas`): a panel.
 - Everything here is product-facing and public: English, plain wording, no internal lesson numbers, no names of other
   products except as integration targets, no secrets or internal paths.
 - A protocol change starts here: `docs/protocol.md`, the C++ library, the Python SDK and frozen tests

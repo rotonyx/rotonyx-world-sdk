@@ -247,7 +247,8 @@ async def watch(url, name, seconds, look=True):
     """Look at the entity `name` through its FPV camera (or in third person) and return what came."""
     got = {"frames": [], "osd": [], "hud": [], "entity": None}
     async with World.connect(url, name="viewer", roles=["viewer"]) as v:
-        v.on("overlay", lambda m: got["osd" if m.get("kind") == "osd" else "hud"].append(m))
+        # The bridge's own OSD is a drawing on the 2D canvas for the FPV camera; "hud" = anything drawn for other views.
+        v.on("overlay", lambda m: got["osd" if m.get("kind") == "canvas" and m.get("camera") == bc.FPV else "hud"].append(m))
         for _ in range(100):
             ids = [i for i, e in v.entities.items() if e.get("name") == name]
             if ids:
@@ -291,6 +292,19 @@ def free_udp_port():
     return port
 
 
+def texts(overlay):
+    """Every text of a canvas drawing, groups included."""
+    out = []
+
+    def walk(items):
+        for it in items:
+            if it.get("type") == "text":
+                out.append(it["text"])
+            walk(it.get("items", []))
+    walk(overlay["data"]["items"])
+    return out
+
+
 def check_view(got, third, title, joints, speed, even=0.03):
     e = got["entity"]
     check(e is not None and any(c["name"] == bc.FPV for c in e.get("cameras", [])), f"{title}: the viewer sees the entity with an FPV camera")
@@ -311,8 +325,8 @@ def check_view(got, third, title, joints, speed, even=0.03):
         check(abs(v - speed) < 0.15 * speed + 0.3, f"{title}: it moves at {v:.2f} m/s (the flight: {speed:.1f})")
         check(len(b["joints"]) == joints, f"{title}: {len(b['joints'])} joint values")
     check(len(got["osd"]) >= 10 and all(m["camera"] == bc.FPV for m in got["osd"]) and not got["hud"]
-          and any(x.startswith("AGL") for x in got["osd"][-1]["data"]["osd"]["lines"]),
-          f"{title}: OSD for the FPV camera ({len(got['osd'])} overlays in view), with the owner's lines")
+          and any(x.startswith("AGL") for x in texts(got["osd"][-1])) and got["osd"][-1]["data"].get("ttl") == 2.0,
+          f"{title}: OSD drawn on the canvas of the FPV camera ({len(got['osd'])} drawings in view), with the owner's lines")
     check(not third["osd"] and not third["hud"], f"{title}: nothing drawn in third person")
 
 
@@ -340,7 +354,10 @@ async def test_world(url):
             check(source in report.get("source", ""), f"{title}: pose from {report.get('source')}")
             check_view(got, third, title, 4, speed)
             if got["osd"]:
-                o = got["osd"][-1]["data"]["osd"]
+                o = report["osd"]["osd"]
+                drawn = " ".join(texts(got["osd"][-1]))
+                check(o["mode"] in drawn and "ALT %.1f" % o["alt"] in drawn and "SAT %d" % o["gps"]["sats"] in drawn,
+                      f"{title}: the drawing shows what the bridge knows ({o['mode']}, ALT {o['alt']:.1f}, SAT {o['gps']['sats']})")
                 check(o["armed"] and o["gps"]["fix"] and o["vbat"] > 10 and o["alt"] is not None and report.get("delay") == 0.0, f"{title}: OSD says {o['mode']}, "
                       f"{o['vbat']:.1f} V, {o['gps']['sats']} sats, alt {o['alt']:.1f} m, {o['speed']:.1f} m/s")
             pl = report.get("place")

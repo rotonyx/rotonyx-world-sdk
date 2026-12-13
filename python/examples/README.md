@@ -26,6 +26,7 @@ what the example shows, how to run it, and which calls it uses.
 | 19 | [A drone's video link](19_video_link/README.md) | camera noise: the `interference` effect, its level set by the owner | — |
 | 20 | [Camera effects](20_camera_effects/README.md) | every camera effect side by side: lens, analog / digital noise, declared vs live level, a stack | — |
 | 21 | [A monster truck](21_monster_truck/README.md) | suspension seen at work: the server moves each wheel's slider, steering hinge and spin; logs and old cars to drive over | built-in vehicle |
+| 22 | [An instrument panel](22_canvas/README.md) | the 2D canvas: groups, dials, a turning rose, a picture | — |
 
 Outside simulators in the world — a flight stack or flight model with its own physics, shown through a bridge:
 
