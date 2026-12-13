@@ -26,7 +26,7 @@ import time
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import bridge_common as bc  # noqa: E402
-from rotonyx_world import World, run, yaw_quat  # noqa: E402
+from rotonyx_world import World, osd as osd_body, run, yaw_quat  # noqa: E402
 
 HZ = 60                       # poses a second to the world
 ARMED = 128                   # HEARTBEAT.base_mode: MAV_MODE_FLAG_SAFETY_ARMED
@@ -184,31 +184,31 @@ class MavState:
             return alt - self.est["rel_alt"]
         return alt
 
-    def osd(self, truth_pos, ground_alt):
-        """(osd body, the extra column's lines) from the firmware's own figures, like its OSD chip would show; where
-        it reports none (no GLOBAL_POSITION_INT yet) the simulation truth stands in."""
+    def osd(self, truth_pos, ground_alt, lines=(), warnings=()):
+        """The OSD body from the firmware's own figures, like its OSD chip would show; where it reports none (no
+        GLOBAL_POSITION_INT yet) the simulation truth stands in. lines: rows added after the bridge's own."""
         lat, lon, alt, vn, ve, vd = truth_pos
         e, v = self.est, self.vfr
         home = None
         if self.home is not None:
             home = bc.home_vector(self.home[0], self.home[1], e["lat"] if e else lat, e["lon"] if e else lon)
-        body = bc.osd_body(
-            armed=self.armed, mode=self.mode or "?", vbat=self.volts, cells=self.cells, amps=self.amps, mah=self.mah,
-            armed_time=self.armed_time,
-            alt=e["rel_alt"] if e else alt - ground_alt,
-            climb=v["climb"] if v else (e["climb"] if e else -vd),
-            speed=v["groundspeed"] if v else (e["speed"] if e else math.hypot(vn, ve)),
-            gps=self.gps, home=home)
-        lines = []
+        climb = v["climb"] if v else (e["climb"] if e else -vd)
+        rows = []
         if v:
-            lines.append(f"THR {v['throttle']:3.0f}%")
+            rows.append(f"THR {v['throttle']:3.0f}%")
             if self.vehicle_type in (1, 19, 20, 21, 22):
-                lines.append(f"AS  {v['airspeed'] * 3.6:3.0f} km/h")
-        lines.append(f"VS {body['osd']['climb']:+5.1f} m/s")
+                rows.append(f"AS  {v['airspeed'] * 3.6:3.0f} km/h")
+        rows.append(f"VS {climb:+5.1f} m/s")
         if self.gps:
             hd = "" if self.gps["hdop"] is None else f"  HDOP {self.gps['hdop']:.1f}"
-            lines.append(f"GPS {GPS_FIX.get(self.gps['fix_type'], 'RTK')}{hd}")
-        return body, lines
+            rows.append(f"GPS {GPS_FIX.get(self.gps['fix_type'], 'RTK')}{hd}")
+        return osd_body(
+            armed=self.armed, mode=self.mode or "?", armed_time=self.armed_time,
+            vbat=self.volts if self.cells else None, cells=self.cells,
+            amps=self.amps if self.cells else None, mah=self.mah,
+            alt=e["rel_alt"] if e else alt - ground_alt, climb=climb,
+            speed=v["groundspeed"] if v else (e["speed"] if e else math.hypot(vn, ve)),
+            gps=self.gps, home=home, lines=rows + list(lines), warnings=warnings)
 
 
 def choose_model(kind, autopilot, name):
@@ -292,7 +292,9 @@ def arguments(description, connect, extra=None):
     ap.add_argument("--ground", choices=["snap", "msl"], default="snap",
                     help="snap: the simulator's ground level is put on the world's ground at the start point; "
                          "msl: altitudes above sea level as they are")
-    ap.add_argument("--delay", type=float, default=0.08, help="s the picture runs behind the stream (smoothing)")
+    ap.add_argument("--delay", type=float, default=None, metavar="S",
+                    help="send 60 poses a second interpolated this far behind the stream, instead of passing each "
+                         "sample on with its own time (default: only for the firmware's estimate, 0.08)")
     ap.add_argument("--rotor-rad-s", type=float, default=700.0, help="rotor speed drawn at full output, rad/s")
     ap.add_argument("--name", default=None, help="the entity's name")
     ap.add_argument("--seconds", type=float, default=0.0, help="stop after this long (0 = until Ctrl+C)")
@@ -353,29 +355,36 @@ async def bridge(args, title, start_hint, demo=None, report=None):
             [me] = await w.spawn([dict(entity, pose={"pos": [p0[0], p0[1], p0[2] - clearance]})])
             print("entity", me, "- C in the viewer switches to its FPV camera (the OSD is there); Ctrl+C ends")
 
-            agl, tick = None, 0
-            async for t in w.ticks(HZ):
-                at = time.monotonic() - args.delay
+            # Truth samples go on as they come, each stamped with its own time on the session clock: the viewer
+            # interpolates between them. The estimate (position and attitude in different messages at different
+            # rates) is interpolated here, a little behind, and sent 60 times a second.
+            delay = args.delay if args.delay is not None else (0.0 if source.startswith("truth") else 0.08)
+            agl, last, osd_at, height_at, sent = 0.0, None, 0.0, -1.0, 0
+            async for t in w.ticks(HZ if delay > 0.0 else 2 * HZ):
+                now = time.monotonic()
                 with state.lock:
+                    at = now - delay if delay > 0.0 else state.pos.t[-1]
                     p, q = state.pos.at(at), state.att.at(at)
                     rates = [state.output(ch) * args.rotor_rad_s * sign for ch, sign in joints]
-                    osd = state.osd(p, ground_alt) if tick % 6 == 0 else None
-                    fresh = time.monotonic() - state.pos.t[-1]
+                    fresh = now - state.pos.t[-1]
                 n, e, d = place.ned(*p[:3])
-                w.set_pose(me, (n, e, d - clearance), quat=q, joints=rates, vel=p[3:6])
-                await w.send_poses()
-                if tick % 30 == 0:                         # the world's ground under the aircraft, twice a second
+                if at != last:
+                    last, sent = at, sent + 1
+                    w.set_pose(me, (n, e, d - clearance), quat=q, joints=rates, vel=p[3:6])
+                    await w.send_poses(w.session_time(at))
+                if t - height_at >= 0.5:                   # the world's ground under the aircraft, twice a second
+                    height_at = t
                     [down] = await w.height([(n, e)])
                     agl = down - d
-                if osd is not None:                        # 10 Hz
-                    body, lines = osd
-                    lines.append(f"AGL {agl:4.0f} m world")
-                    lines.append(f"{autopilot.upper()} {source.split()[0]}")
-                    await bc.send_osd(w, me, body, bc.osd_extras(lines, "NO DATA" if fresh > 1.0 else ""))
-                tick += 1
-                if report is not None:
-                    report.update(entity=me, pos=(n, e, d), quat=q, joints=rates, agl=agl, source=source, kind=kind,
-                                  ticks=tick, osd=body if osd else report.get("osd"), place=place)
+                if t - osd_at >= 0.1:
+                    osd_at = t
+                    with state.lock:
+                        body = state.osd(p, ground_alt, [f"AGL {agl:4.0f} m world", f"{autopilot.upper()} {source.split()[0]}"],
+                                         ["NO DATA"] if fresh > 1.0 else [])
+                    await w.osd(me, body, bc.FPV)
+                    if report is not None:
+                        report.update(entity=me, pos=(n, e, d), quat=q, joints=rates, agl=agl, source=source, kind=kind,
+                                      sent=sent, osd=body, place=place, delay=delay)
                 if args.seconds and t > args.seconds:
                     break
     finally:

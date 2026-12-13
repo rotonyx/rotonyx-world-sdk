@@ -12,7 +12,10 @@ Rules (user, 2026-12-09):
   over MAVLink (`mavlink_bridge.py`), JSBSim in-process or by native FDM packets (`jsbsim_fdm/`; the folder must not be
   called `jsbsim`: it would shadow the package). Shared: `bridge_common.py` (placement, smoothing, models, FPV OSD).
   `pymavlink` and `jsbsim` are LGPL, optional, installed by the user, imported only. Every bridge entity has a camera
-  `fpv`; the OSD (`osd` + `hud` overlays) goes to that camera only (user rule, 2026-12-13).
+  `fpv`; the OSD (an `osd` overlay with the bridge's own `lines`) goes to that camera only (user rule, 2026-12-13).
+  Bridges pass samples on stamped with their own session time (no resampling); the viewer interpolates.
+- Python SDK clock: `World.sync()` (ping, on connect) -> `session_time()`; `send_poses` stamps session time. The
+  `osd` overlay body is in protocol section 5 (every field optional; `lines`, `warnings`), built by `osd(...)`.
 - Everything here is product-facing and public: English, plain wording, no internal lesson numbers, no names of other
   products except as integration targets, no secrets or internal paths.
 - A protocol change starts here: `docs/protocol.md`, the C++ library, the Python SDK and frozen tests

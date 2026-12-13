@@ -11,7 +11,7 @@ import sys
 from collections import deque
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from rotonyx_world import camera, node, primitive, text  # noqa: E402
+from rotonyx_world import camera, node, primitive  # noqa: E402
 
 EARTH_R = 6371000.0     # m, the sphere the SDK's World.to_ned uses
 FT = 0.3048             # m in a foot
@@ -303,36 +303,7 @@ def light_aircraft(name):
                         camera("tail", (-4.3, 0, -1.9), fov_deg=70, pitch_deg=-8)]}
 
 
-# ---- the FPV camera's OSD ----
-
-def osd_body(*, armed, mode, alt=None, climb=None, speed=None, vbat=0.0, cells=0, amps=0.0, mah=0.0, armed_time=0.0,
-             gps=None, home=None):
-    """Body of an `osd` overlay (format rotonyx/osd v2: what a pilot's goggles show). alt m above the start, climb m/s
-    up, speed m/s over the ground; None draws a dash. gps: {sats, fix, lat, lon} or None (no receiver). home:
-    (distance m, bearing to it in degrees from north) or None (not set). The viewer adds the compass strip and the
-    horizon from the pose itself."""
-    g = {"present": False}
-    if gps is not None:
-        g = {"present": True, "healthy": True, "sats": int(gps.get("sats", 0)), "fix": bool(gps.get("fix")),
-             "fix_ever": bool(gps.get("fix_ever", gps.get("fix"))), "lat": gps.get("lat", 0.0), "lon": gps.get("lon", 0.0)}
-    h = {"set": False}
-    if home is not None:
-        h = {"set": True, "distance": home[0], "direction_deg": home[1]}
-    return {"format": "rotonyx/osd", "version": 2,
-            "osd": {"armed": bool(armed), "mode": mode, "selected_mode": "" if armed else mode,
-                    "vbat": vbat, "cell": vbat / cells if cells else 0.0, "amps": amps, "mah": mah,
-                    "armed_time": armed_time, "alt": alt, "climb": climb, "speed": speed,
-                    "battery_present": True, "powered": True, "nav_source": "fc", "gps": g, "home": h}}
-
-
-def osd_extras(lines, warning=""):
-    """What the goggles picture has no place for (throttle, airspeed, world height...), as `hud` items: a column on
-    the left edge, between the mode line above and the GPS lines below. Send it for the FPV camera only."""
-    items = [text(0.028, 0.34 + 0.042 * i, s, 0.028, "#e6e9ec") for i, s in enumerate(lines)]
-    if warning:
-        items.append(text(0.5, 0.62, warning, 0.04, "#ff5040", "center"))
-    return items
-
+# ---- the FPV camera's OSD (the body is rotonyx_world.osd; sent with World.osd(entity, body, FPV)) ----
 
 def home_vector(home_lat, home_lon, lat, lon):
     """(distance m, bearing degrees from north) from (lat, lon) to home."""
@@ -343,9 +314,3 @@ def home_vector(home_lat, home_lon, lat, lon):
 def cell_count(volts):
     """Lithium cells in series guessed from the pack voltage seen first (a full cell is 4.2 V), like an OSD does."""
     return max(1, math.ceil(volts / 4.3)) if volts > 2.0 else 0
-
-
-async def send_osd(w, entity_id, body, extras):
-    """The goggles picture and the extra column, both for the FPV camera only: third person stays clean."""
-    await w.send({"type": "overlay", "entity_id": entity_id, "camera": FPV, "kind": "osd", "data": body})
-    await w.hud(entity_id, extras, camera=FPV)

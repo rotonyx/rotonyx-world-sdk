@@ -141,6 +141,25 @@ digital: the picture breaks into blocks, the goggles' OSD stays on top). A camer
 a driver's view, a CCTV camera. Someone else's jammer does not set the level directly: it is a world fact the owner
 takes into its link (a later version).
 
+**`osd` overlay:** `data: {format: "rotonyx/osd", version: 2, osd: {...}}` — the picture in a pilot's goggles; the
+viewer lays it out. Every field of `osd` is optional, and what is missing is not drawn (a glider has no battery
+line):
+
+| Field | Meaning |
+|---|---|
+| `armed`, `mode`, `selected_mode` | Motors armed; the flight mode shown while armed; the mode selected while disarmed (shown after `DISARMED`). |
+| `vbat`, `cell` | Battery, V: the pack and one cell. A cell under 3.5 V is drawn as low. |
+| `amps`, `mah` | Current, A, and used capacity, mAh. |
+| `alt`, `climb`, `speed` | Height above the start, m; climb, m/s up (drawn as an arrow); ground speed, m/s. `null`: a dash. |
+| `armed_time` | Flight timer, s. |
+| `gps` | `{present, healthy, sats, fix, fix_ever, lat, lon}`: satellites and coordinates; `present: false` hides them. |
+| `home` | `{set, distance, direction_deg}`: metres to home and the bearing to it from north, with `nav_source: "fc"` (the owner's own figures). |
+| `lines` | Up to 10 rows of the owner's own text in a column on the left: whatever else its pilot watches (airspeed, throttle, engine speed). |
+| `warnings` | Rows that blink in the middle of the picture. |
+
+The viewer adds a compass strip and an artificial horizon from the entity's pose. A sibling `radio` object
+(`{rssi_dbm, lq, source, distance_m, tx_on, connected}`) adds the control link's lines.
+
 **`hud` overlay:** `data: {items: [...]}` replaces the whole drawing (`[]` clears it). Positions are shares of the
 screen (0…1, x right, y down from the top-left); `size`, `width` and `r` are shares of the screen height; colours
 `#rrggbb` or `#rrggbbaa`. Items: `{type: "text", x, y, text, size, color, align: left|center|right}`, `{type: "bar",
@@ -172,7 +191,10 @@ entry (repeated count times)
 ```
 
 Owners send frames to the host; the host checks ownership and forwards them to viewers unchanged. Viewers draw the
-pose behind the newest frame (interpolate, never extrapolate). Non-finite numbers or a quaternion off unit length make
+pose behind the newest frame (interpolate, never extrapolate). `time` is the session time the poses are valid at
+(section 3, `ping`): it may lie a little in the past (a bridge passing on a simulator's samples stamps them with the
+sample's own time), and frames need not be evenly spaced. A viewer should still keep one clock offset per owner, so
+a participant that stamps frames with a clock of its own moves evenly too. Non-finite numbers or a quaternion off unit length make
 the whole frame invalid (`bad_pose`).
 
 ## 7. World queries

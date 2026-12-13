@@ -195,8 +195,8 @@ def test_mavlink():
     ysteps = [math.degrees(math.remainder(b - a, 2 * math.pi)) for a, b in zip(yaws, yaws[1:])]
     check(max(abs(s - 20.0 / 60.0) for s in ysteps) < 0.03, f"attitude too ({min(ysteps):.3f}…{max(ysteps):.3f} deg, ideal 0.333)")
     check([round(st.output(c), 2) for c in range(4)] == [0.5, 0.6, 0.7, 0.8], "motor outputs from HIL_ACTUATOR_CONTROLS")
-    body, lines = st.osd(st.pos.v[-1], FAR[2])
-    o = body["osd"]
+    o = st.osd(st.pos.v[-1], FAR[2], ["AGL   10 m world"])["osd"]
+    lines = o["lines"]
     check(o["armed"] and o["mode"] == "POSITION" and mavlink_bridge.px4_mode(0x05040000) == "RETURN", f"OSD: armed, mode {o['mode']}")
     check(abs(o["vbat"] - 16.2) < 1e-6 and abs(o["cell"] - 4.05) < 1e-6 and abs(o["amps"] - 12.5) < 1e-6 and o["mah"] == 321,
           f"OSD: battery {o['vbat']} V, {o['cell']:.2f} V a cell, {o['amps']} A, {o['mah']} mAh")
@@ -206,7 +206,9 @@ def test_mavlink():
     dist = 5.0 * (int(149 * 0.02 * 50) // 50)
     check(o["home"]["set"] and abs(o["home"]["distance"] - dist) < 0.5 and abs(o["home"]["direction_deg"] - 180.0) < 1.0,
           f"OSD: home {o['home']['distance']:.1f} m behind (bearing {o['home']['direction_deg']:.0f})")
-    check(any(s.startswith("THR  55%") for s in lines) and any("HDOP 0.8" in s for s in lines), f"extra column: {lines}")
+    check(lines[0] == "THR  55%" and any("HDOP 0.8" in s for s in lines) and lines[-1] == "AGL   10 m world", f"OSD lines: {lines}")
+    bare = mavlink_bridge.MavState().osd((0.0, 0.0, 10.0, 0.0, 0.0, 0.0), 0.0)["osd"]
+    check("vbat" not in bare and "amps" not in bare and not bare["gps"]["present"], "no battery or GPS reported: no battery or GPS on the OSD")
 
     # ArduPilot-style: truth without stamps, PWM outputs.
     st = mavlink_bridge.MavState(mavutil.mode_string_v10)
@@ -218,7 +220,7 @@ def test_mavlink():
     n, e = bc.geo_offset(55.75, 37.61, lat, lon)
     check(abs(n - 5.0) < 0.01 and abs(e) < 0.01 and abs(alt - 160.0) < 1e-6 and abs(vn - 5.0) < 1e-6, f"position 1 s in: {n:.2f} m north")
     check([round(st.output(c), 2) for c in range(4)] == [0.5, 0.6, 0.7, 0.8], "motor outputs from SERVO_OUTPUT_RAW")
-    check(st.cells == 3 and st.osd(st.pos.v[-1], 150.0)[0]["osd"]["gps"]["sats"] == 10, "OSD: a 3-cell pack, 10 satellites")
+    check(st.cells == 3 and st.osd(st.pos.v[-1], 150.0)["osd"]["gps"]["sats"] == 10, "OSD: a 3-cell pack, 10 satellites")
 
     # No truth in the stream: the firmware's own estimate is used, and truth takes over when it comes.
     st = mavlink_bridge.MavState()
@@ -263,6 +265,7 @@ async def watch(url, name, seconds, look=True):
             if p is not None and p is not last:
                 last = p
                 got["frames"].append((time.monotonic(), p))
+                got["clock"] = v.session_time() - p["t"]      # how far behind the session clock the newest pose is
     return got
 
 
@@ -288,21 +291,28 @@ def free_udp_port():
     return port
 
 
-def check_view(got, third, title, joints, speed):
+def check_view(got, third, title, joints, speed, even=0.03):
     e = got["entity"]
     check(e is not None and any(c["name"] == bc.FPV for c in e.get("cameras", [])), f"{title}: the viewer sees the entity with an FPV camera")
     if e is None:
         return
     fr = got["frames"]
     rate = (len(fr) - 1) / (fr[-1][0] - fr[0][0]) if len(fr) > 2 else 0.0
-    check(50.0 < rate < 70.0, f"{title}: poses at {rate:.0f} Hz")
+    check(45.0 < rate < 70.0, f"{title}: poses at {rate:.0f} Hz")
+    check(-0.02 < got.get("clock", 9.0) < 0.15, f"{title}: stamped with session time ({got.get('clock', 9.0) * 1000:.0f} ms behind the viewer's clock)")
+    by_stamp = [math.dist(a["pos"], b["pos"]) / (b["t"] - a["t"]) for (_, a), (_, b) in zip(fr[len(fr) // 4:], fr[len(fr) // 4 + 1:]) if b["t"] > a["t"]]
+    if by_stamp and speed > 1.0:
+        mean = sum(by_stamp) / len(by_stamp)
+        spread = max(abs(x - mean) for x in by_stamp) / mean
+        check(spread < even, f"{title}: by its time stamps the motion is even within {spread * 100:.1f} %")
     if len(fr) > 2:
         (ta, a), (tb, b) = fr[len(fr) // 4], fr[-1]
         v = math.dist(a["pos"], b["pos"]) / (tb - ta)
         check(abs(v - speed) < 0.15 * speed + 0.3, f"{title}: it moves at {v:.2f} m/s (the flight: {speed:.1f})")
         check(len(b["joints"]) == joints, f"{title}: {len(b['joints'])} joint values")
-    check(len(got["osd"]) >= 10 and all(m["camera"] == bc.FPV for m in got["osd"] + got["hud"]) and got["hud"],
-          f"{title}: OSD for the FPV camera ({len(got['osd'])} osd, {len(got['hud'])} hud overlays in view)")
+    check(len(got["osd"]) >= 10 and all(m["camera"] == bc.FPV for m in got["osd"]) and not got["hud"]
+          and any(x.startswith("AGL") for x in got["osd"][-1]["data"]["osd"]["lines"]),
+          f"{title}: OSD for the FPV camera ({len(got['osd'])} overlays in view), with the owner's lines")
     check(not third["osd"] and not third["hud"], f"{title}: nothing drawn in third person")
 
 
@@ -331,7 +341,7 @@ async def test_world(url):
             check_view(got, third, title, 4, speed)
             if got["osd"]:
                 o = got["osd"][-1]["data"]["osd"]
-                check(o["armed"] and o["gps"]["fix"] and o["vbat"] > 10 and o["alt"] is not None, f"{title}: OSD says {o['mode']}, "
+                check(o["armed"] and o["gps"]["fix"] and o["vbat"] > 10 and o["alt"] is not None and report.get("delay") == 0.0, f"{title}: OSD says {o['mode']}, "
                       f"{o['vbat']:.1f} V, {o['gps']['sats']} sats, alt {o['alt']:.1f} m, {o['speed']:.1f} m/s")
             pl = report.get("place")
             if title == "PX4 SIH":
@@ -393,7 +403,7 @@ async def test_world(url):
     check(abs(report["world_agl"] - s["agl"]) < 1.0 and 250.0 < s["agl"] < 350.0,
           f"JSBSim: its height above ground ({s['agl']:.0f} m) is the height above the world's ground ({report['world_agl']:.0f} m)")
     o = report["osd"]["osd"]
-    check(o["mode"] == "HOLD" and o["armed"] and 40 < o["speed"] < 60 and o["gps"]["fix"], f"JSBSim: OSD says {o['mode']}, {o['speed']:.0f} m/s, alt {o['alt']:.0f} m")
+    check(o["mode"] == "HOLD" and o["armed"] and 40 < o["speed"] < 60 and o["gps"]["fix"] and "vbat" not in o, f"JSBSim: OSD says {o['mode']}, {o['speed']:.0f} m/s, alt {o['alt']:.0f} m")
 
 
 def test_jsbsim_flight():

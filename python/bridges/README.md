@@ -53,13 +53,17 @@ coordinate is; it is an approximation, fine within a few kilometres of the origi
 - JSBSim inside the bridge is the exception for terrain: it takes the world's ground height under the aircraft as
   its own terrain, so its wheels roll on the world's ground everywhere (the ground only: not roofs or trees).
 
-**A smooth picture.** Samples arrive 25–60 times a second with a few milliseconds of jitter; poses go to the world
-60 times a second. The bridge draws the aircraft a little in the past (`--delay`, 60–80 ms) and interpolates between
-the two samples around that moment; it never extrapolates. Sample times come from the simulator's own time stamps
-where the messages carry them, mapped to the computer's clock by the least-delayed messages; where they do not
-(ArduPilot's `SIM_STATE`, native FDM packets), the arrival times are evened out by a slow phase-locked loop.
-MAVLink positions come in steps of 11 mm; the reported velocity fills in between them. This assumes the simulator
-runs in real time.
+**A smooth picture.** Every pose frame carries the session time it is valid at, and viewers draw between frames
+by those times. So a bridge does not resample anything: each sample goes to the world as it comes, stamped with its
+own time on the session clock (the SDK finds that clock with `ping` when it connects; `World.session_time`). Sample
+times come from the simulator's own stamps where the messages carry them, mapped to this computer's clock by the
+least-delayed messages; where they do not (ArduPilot's `SIM_STATE`, native FDM packets), the arrival times are
+evened out by a slow phase-locked loop. MAVLink positions come in steps of 11 mm; the reported velocity fills in
+between them. Measured against a live ArduPilot SITL: time stamps 20.0 ± 0.2 ms apart, speed between frames within
+0.5 % of the reported one. All of this assumes the simulator runs in real time.
+
+When the pose is the firmware's own estimate (position and attitude in different messages at different rates), or
+with `--delay S`, the bridge interpolates by itself, S seconds behind the stream, and sends 60 poses a second.
 
 **The model.** Built from the SDK's primitive parts: a quadcopter, a hexacopter, a small aeroplane, a VTOL
 aeroplane (MAVLink bridges, chosen by the vehicle type in the firmware's heartbeat or `--model`), a four-seat
@@ -68,13 +72,13 @@ joints driven by the simulator's actuator outputs or engine speed. The model doe
 of the simulated airframe.
 
 **The OSD.** Every model has a camera called `fpv` (C in the viewer switches to it). Looking through it you get a
-pilot's OSD; the third-person view stays clean. It is two overlays sent ten times a second for that camera only:
-
-- kind `osd`: the goggles picture the viewer draws itself — flight mode and armed state, battery voltage (pack and
-  per cell), current and used capacity, height above the start, climb arrow, ground speed, flight timer,
-  satellites and coordinates, distance and direction home, compass strip, artificial horizon;
-- kind `hud`: a column on the left for what the goggles picture has no place for — throttle, airspeed, vertical
-  speed, GPS fix type and HDOP, engine speed, flaps, fuel, `AGL … m world`, where the pose comes from.
+pilot's OSD; the third-person view stays clean. It is one `osd` overlay sent ten times a second for that camera
+only (`rotonyx_world.osd(...)` builds it, `World.osd` sends it; protocol section 5): flight mode and armed state,
+battery voltage (pack and per cell), current and used capacity, height above the start, climb arrow, ground speed,
+flight timer, satellites and coordinates, distance and direction home, compass strip, artificial horizon — and a
+column of the bridge's own rows on the left: throttle, airspeed, vertical speed, GPS fix type and HDOP, engine
+speed, flaps, fuel, `AGL … m world`, where the pose comes from. What a simulator does not have is not drawn (JSBSim
+has no battery line).
 
 The MAVLink bridges show the firmware's own figures (its estimated height and speed, its GPS, its battery), like an
 OSD chip on the aircraft would; the pose that is drawn is the simulation truth.

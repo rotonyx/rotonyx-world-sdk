@@ -30,7 +30,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 import bridge_common as bc  # noqa: E402
 import fgfdm  # noqa: E402
-from rotonyx_world import World, run, url_from_args, yaw_quat  # noqa: E402
+from rotonyx_world import World, osd as osd_body, run, url_from_args, yaw_quat  # noqa: E402
 
 HZ = 60
 FT, KT = bc.FT, bc.KT
@@ -81,7 +81,7 @@ class Flight:
         self.stick = [0.0, 0.0, 0.0]                             # the pilot's elevator, aileron, rudder, −1…1
         self.want_heading, self.want_alt, self.want_speed = math.radians(heading_deg), ground_alt + agl, speed_kt * KT
         self._e_int, self._t_int, self.trim_elevator = 0.0, self.throttle, 0.0
-        self.time = 0.0
+        self.time, self._owed = 0.0, 0.0
 
     def restart(self):
         self.__init__(*self.args)
@@ -131,9 +131,11 @@ class Flight:
         f["fcs/flap-cmd-norm"] = self.flaps
         for b in ("left", "right"):
             f[f"fcs/{b}-brake-cmd-norm"] = 1.0 if self.brakes else 0.0
-        steps = max(1, round(dt * 120.0))
+        self._owed += dt                                  # whole 1/120 s steps; the rest is carried to the next call
+        steps = int(self._owed * 120.0 + 1e-9)
         for _ in range(steps):
             f.run()
+        self._owed -= steps / 120.0
         self.time += steps / 120.0
 
     def press(self, action):
@@ -191,12 +193,14 @@ class Listener(threading.Thread):
                 continue
             self.feed(data, time.monotonic())
 
-    def state(self, at):
+    def state(self, at=None):
+        """The state at a moment of this computer's clock (interpolated), or the newest sample; "t" is its time."""
         with self.lock:
-            p, q, s = self.pos.at(at), self.att.at(at), self.last
-            if p is None:
+            if not len(self.pos):
                 return None
-            return dict(s, lat=p[0], lon=p[1], alt=p[2], vel=p[3:6], quat=q, rpm=s["rpm"][0] if s["rpm"] else 0.0,
+            at = self.pos.t[-1] if at is None else at
+            p, q, s = self.pos.at(at), self.att.at(at), self.last
+            return dict(s, t=at, lat=p[0], lon=p[1], alt=p[2], vel=p[3:6], quat=q, rpm=s["rpm"][0] if s["rpm"] else 0.0,
                         flap=s["left_flap"], throttle=None, fuel_kg=None, running=bool(s["rpm"] and s["rpm"][0] > 50),
                         age=time.monotonic() - self.pos.t[-1])
 
@@ -209,16 +213,12 @@ def joints(s):
 
 def osd(s, flight, start, armed_time, world_agl):
     """The OSD of the pilot's camera. JSBSim has no GPS receiver, battery or flight modes of its own: the position is
-    the true one (shown as a 12-satellite fix), the battery figures stay empty, the mode line says who flies."""
+    the true one (shown as a 12-satellite fix), there is no battery line, the mode line says who flies."""
     mode = "EXTERNAL" if flight is None else ("HOLD" if flight.hold else "MANUAL")
-    body = bc.osd_body(armed=s["running"], mode=mode, alt=s["alt"] - start[2], climb=s["climb"],
-                       speed=math.hypot(s["vel"][0], s["vel"][1]), armed_time=armed_time,
-                       gps={"sats": 12, "fix": True, "lat": s["lat"], "lon": s["lon"]},
-                       home=bc.home_vector(start[0], start[1], s["lat"], s["lon"]))
-    lines = [f"IAS {s['airspeed'] / KT:3.0f} kt", f"VS {s['climb']:+5.1f} m/s", f"RPM {s['rpm']:4.0f}"]
+    lines = [f"IAS {s['airspeed'] / KT:3.0f} kt", f"VS {s['climb']:+5.1f} m/s"]
     if s["throttle"] is not None:
-        lines.insert(2, f"THR {s['throttle'] * 100:3.0f}%")
-    lines.append(f"FLAPS {s['flap'] * 100:3.0f}%")
+        lines.append(f"THR {s['throttle'] * 100:3.0f}%")
+    lines += [f"RPM {s['rpm']:4.0f}", f"FLAPS {s['flap'] * 100:3.0f}%"]
     if s["fuel_kg"] is not None:
         lines.append(f"FUEL {s['fuel_kg']:3.0f} kg")
     lines.append(f"AGL {world_agl:4.0f} m world")
@@ -229,7 +229,11 @@ def osd(s, flight, start, armed_time, world_agl):
         if flight.brakes:
             lines.append("BRAKES")
     warn = "NO DATA" if s.get("age", 0.0) > 1.0 else ("STALL" if not s["on_ground"] and s["airspeed"] < 44 * KT and flight else "")
-    return body, bc.osd_extras(lines, warn)
+    return osd_body(armed=s["running"], mode=mode, alt=s["alt"] - start[2], climb=s["climb"],
+                    speed=math.hypot(s["vel"][0], s["vel"][1]), armed_time=armed_time,
+                    gps={"sats": 12, "fix": True, "lat": s["lat"], "lon": s["lon"]},
+                    home=bc.home_vector(start[0], start[1], s["lat"], s["lon"]), lines=lines,
+                    warnings=[warn] if warn else [])
 
 
 async def bridge(args, report=None):
@@ -249,7 +253,7 @@ async def bridge(args, report=None):
             print(f"world: origin {o['lat']:.6f}, {o['lon']:.6f}; its spawn point is {lat0:.6f}, {lon0:.6f}, ground "
                   f"{ground_alt:.1f} m above sea level: start JSBSim there")
             print(f"waiting for native FDM packets on UDP {args.listen} ...")
-            while (s := listener.state(time.monotonic())) is None:
+            while (s := listener.state()) is None:
                 await asyncio.sleep(0.25)
             n, e = place.start(s["lat"], s["lon"])
             [down] = await w.height([(n, e)])
@@ -286,34 +290,44 @@ async def bridge(args, report=None):
                 (keys.add if m["state"] != "release" else keys.discard)(a)
         w.on("input", on_input)
 
-        tick, world_agl, flying_since, t_last = 0, 0.0, None, 0.0
-        async for t in w.ticks(HZ):
+        # With --listen each packet goes on as it comes, stamped with its own time on the session clock (the viewer
+        # interpolates between them); --delay interpolates here instead and sends 60 poses a second.
+        direct = listener is not None and args.delay <= 0.0
+        world_agl, flying_since, t_last, last, osd_at, height_at, epoch = 0.0, None, None, None, 0.0, -1.0, None
+        async for t in w.ticks(2 * HZ if direct else HZ):
             if flight is not None:
                 if "reset" in keys:
                     keys.discard("reset")
                     flight.restart()
-                flight.step(keys, min(t - t_last, 0.1) if tick else 1.0 / HZ)
+                dt = 1.0 / HZ if t_last is None else min(t - t_last, 0.1)
+                # The pose's time is JSBSim's own time on the session clock: it runs with ours, in 1/120 s steps.
+                epoch = epoch + dt if epoch is not None and abs(w.session_time() - epoch - dt) < 0.05 else w.session_time()
+                flight.step(keys, dt)
                 t_last = t
                 s = flight.state()
+                stamp = epoch - flight._owed
             else:
-                s = listener.state(time.monotonic() - args.delay) or s
+                s = listener.state(None if direct else time.monotonic() - args.delay) or s
+                stamp = w.session_time(s["t"])
             n, e, d = place.ned(s["lat"], s["lon"], s["alt"])
-            w.set_pose(me, (n, e, d), quat=s["quat"], joints=joints(s), vel=s["vel"])
-            await w.send_poses()
-            if tick % 15 == 0:                                   # the world's ground under the aircraft, 4 Hz
+            if flight is not None or s["t"] != last:
+                last = s.get("t")
+                w.set_pose(me, (n, e, d), quat=s["quat"], joints=joints(s), vel=s["vel"])
+                await w.send_poses(stamp)
+            if t - height_at >= 0.25:                            # the world's ground under the aircraft, 4 Hz
+                height_at = t
                 [down] = await w.height([(n, e)])
                 world_agl = down - d
                 if flight is not None:
                     flight.set_terrain(o.get("alt", 0.0) - down)
-            if tick % 6 == 0:                                    # 10 Hz
+            if t - osd_at >= 0.1:
+                osd_at = t
                 if s["running"] and flying_since is None:
                     flying_since = t
-                body, extras = osd(s, flight, start, t - flying_since if flying_since is not None else 0.0, world_agl)
-                await bc.send_osd(w, me, body, extras)
+                body = osd(s, flight, start, t - flying_since if flying_since is not None else 0.0, world_agl)
+                await w.osd(me, body, bc.FPV)
                 if report is not None:
-                    report.update(entity=me, state=s, pos=(n, e, d), osd=body, extras=extras, world_agl=world_agl,
-                                  flight=flight, place=place)
-            tick += 1
+                    report.update(entity=me, state=s, pos=(n, e, d), osd=body, world_agl=world_agl, flight=flight, place=place)
             if args.seconds and t > args.seconds:
                 break
         if listener:
@@ -332,7 +346,9 @@ def arguments():
                     help="do not run JSBSim here: take native FDM packets (version 24) on this UDP port")
     ap.add_argument("--origin", choices=["auto", "geo", "start"], default="auto", help="with --listen: see the README")
     ap.add_argument("--ground", choices=["snap", "msl"], default="snap", help="with --listen: see the README")
-    ap.add_argument("--delay", type=float, default=0.06, help="with --listen: s the picture runs behind the stream")
+    ap.add_argument("--delay", type=float, default=0.0, metavar="S",
+                    help="with --listen: send 60 poses a second interpolated this far behind the stream, instead of "
+                         "passing each packet on with its own time")
     ap.add_argument("--name", default="JSBSim aircraft")
     ap.add_argument("--seconds", type=float, default=0.0, help="stop after this long (0 = until Ctrl+C)")
     return ap

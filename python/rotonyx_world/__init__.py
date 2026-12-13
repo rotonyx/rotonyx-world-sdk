@@ -119,6 +119,35 @@ def circle(x, y, r, color="#ffffff", fill=False, width=0.002):
     return {"type": "circle", "x": x, "y": y, "r": r, "color": color, "fill": fill, "width": width}
 
 
+def osd(*, armed=False, mode="", alt=None, climb=None, speed=None, vbat=None, cells=0, amps=None, mah=None,
+        armed_time=0.0, gps=None, home=None, lines=(), warnings=()):
+    """Body of an `osd` overlay (World.osd): the picture in a pilot's goggles, drawn by the viewer (protocol section
+    5). Everything is optional; what you leave out is not drawn.
+
+    alt m above the start, climb m/s up, speed m/s over the ground (None: a dash); vbat V of the pack and its cells
+    in series; amps A, mah used; armed_time s. gps: {"sats", "fix", "lat", "lon"}. home: (distance m, bearing to it in
+    degrees from north). lines: your own rows of text on the left (airspeed, throttle...); warnings: rows that blink
+    in the middle. The viewer adds the compass strip and the horizon from the pose."""
+    o = {"armed": bool(armed), "mode": mode, "selected_mode": "" if armed else mode, "armed_time": armed_time,
+         "alt": alt, "climb": climb, "speed": speed, "nav_source": "fc",
+         "gps": {"present": False}, "home": {"set": False}}
+    if vbat is not None:
+        o["vbat"], o["cell"] = vbat, (vbat / cells if cells else 0.0)
+    if amps is not None:
+        o["amps"], o["mah"] = amps, mah or 0.0
+    if gps is not None:
+        o["gps"] = {"present": True, "healthy": True, "sats": int(gps.get("sats", 0)), "fix": bool(gps.get("fix")),
+                    "fix_ever": bool(gps.get("fix_ever", gps.get("fix"))), "lat": gps.get("lat", 0.0),
+                    "lon": gps.get("lon", 0.0)}
+    if home is not None:
+        o["home"] = {"set": True, "distance": home[0], "direction_deg": home[1]}
+    if lines:
+        o["lines"] = [str(x) for x in lines]
+    if warnings:
+        o["warnings"] = [str(x) for x in warnings]
+    return {"format": "rotonyx/osd", "version": 2, "osd": o}
+
+
 def run(main):
     """asyncio.run(main()) that stops quietly on Ctrl+C (your entities leave the world with you) and says so in one
     line when the world closes or is not there."""
@@ -182,12 +211,13 @@ class World:
         self.handlers = {"input": [], "action": [], "entities": [], "removed": [], "view": [], "overlay": [],
                          "effect": [], "weather": [], "error": [], "push": [], "solids": [], "watch": [],
                          "chunks": [], "chunk": [], "contact": []}
-        self.poses = {}             # other participants' entities: id -> latest {"pos", "quat", "vel", "rate", "joints"}
+        self.poses = {}             # other participants' entities: id -> latest {"t", "pos", "quat", "vel", "rate", "joints"}
         self._next = 0
         self._waiting = {}
         self._reader = None
         self._poses = {}            # id -> (pos, quat, joints, vel)
         self._t0 = time.monotonic()
+        self._clock = None          # session time - time.monotonic(), from sync()
         self._tasks = set()         # running coroutine handlers (kept so they are not garbage-collected)
 
     @classmethod
@@ -209,6 +239,10 @@ class World:
         self.participant = w["participant"]
         self.session = w["session"]
         self.limits = w["limits"]
+        try:
+            await self.sync()
+        except (WorldError, asyncio.TimeoutError):
+            pass                            # a host without ping: pose frames keep this script's own clock
         return self
 
     async def __aexit__(self, *exc):
@@ -219,6 +253,27 @@ class World:
             self._reader.cancel()
         if self.ws:
             await self.ws.close()
+
+    # ---- the session clock ----
+
+    async def sync(self, rounds=5):
+        """Find the session clock: a few ping round trips, the quickest one counts (its answer sat in the middle of
+        the trip, give or take half of it). Done once when connecting; call it again in a long run if the two
+        computers' clocks drift. Returns the best round trip, s."""
+        best = None
+        for _ in range(rounds):
+            t0 = time.monotonic()
+            m = await self.request({"type": "ping", "t": t0}, timeout=2.0)
+            t1 = time.monotonic()
+            if best is None or t1 - t0 < best:
+                best, self._clock = t1 - t0, float(m["time"]) - (t0 + t1) / 2
+        return best
+
+    def session_time(self, local=None):
+        """Session time (the host's clock, s) now, or at a moment of this computer's time.monotonic(). Pose frames
+        carry it, so viewers can put every participant's poses on one time line."""
+        t = time.monotonic() if local is None else local
+        return t + self._clock if self._clock is not None else t - self._t0
 
     def to_ned(self, lat, lon, alt=None):
         """Degrees (and metres above sea level) -> metres NED from the session origin. Flat-earth approximation: fine
@@ -305,7 +360,10 @@ class World:
                         for fn in self.handlers["chunk"]:
                             fn(c)
                     else:
-                        self.poses.update(decode_pose_frame(m)[1])
+                        t, poses = decode_pose_frame(m)
+                        for e in poses.values():
+                            e["t"] = t                     # the session time the pose is valid at
+                        self.poses.update(poses)
                 except (ValueError, struct.error, zlib.error):
                     pass
                 continue
@@ -406,6 +464,11 @@ class World:
         await self.send({"type": "effect", "entity_id": entity_id, "camera": camera, "effect": "interference",
                          "params": params})
 
+    async def osd(self, entity_id, body, camera):
+        """Show a pilot's OSD (a body from osd(...)) to whoever looks through this camera of your entity. Like hud:
+        send it a few times a second; it goes away 2 s after the last one."""
+        await self.send({"type": "overlay", "entity_id": entity_id, "camera": camera, "kind": "osd", "data": body})
+
     async def hud(self, entity_id, items, camera=""):
         """Draw 2D items (text(...), bar(...), rect(...), line(...), circle(...)) over the view of whoever looks at
         your entity (camera "" = any camera and the third-person view). Replaces the previous drawing; [] clears it.
@@ -420,9 +483,12 @@ class World:
         self._poses[entity_id] = (tuple(pos), tuple(quat or yaw_quat(yaw)), tuple(joints), vel)
 
     async def send_poses(self, t=None):
+        """Send the poses set since the last call as one frame. t: the session time they are valid at (default: now;
+        session_time(local) turns a moment of your own clock into it). Viewers draw between frames by these times,
+        so poses sent late or unevenly still move evenly if their times are right."""
         if not self._poses:
             return
-        await self.ws.send(encode_pose_frame(time.monotonic() - self._t0 if t is None else t, self._poses))
+        await self.ws.send(encode_pose_frame(self.session_time() if t is None else t, self._poses))
         self._poses = {}
 
     async def ticks(self, hz):

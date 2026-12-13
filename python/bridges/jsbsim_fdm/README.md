@@ -52,8 +52,8 @@ is put on the world's ground at the start (`--origin`, `--ground`: see [the comm
 
 Position, attitude and velocity; propeller speed from the engine's rpm; elevator, rudder, ailerons and flaps from
 their normalised positions (hinge joints); the OSD for the pilot's camera. JSBSim has no GPS receiver, battery or
-flight modes, so on the OSD the coordinates are the true ones (shown as a 12-satellite fix), the battery figures
-are empty and the mode line says who flies (`HOLD`, `MANUAL`, `EXTERNAL`). The column on the left adds indicated
+flight modes, so on the OSD the coordinates are the true ones (shown as a 12-satellite fix), there is no battery
+line and the mode line says who flies (`HOLD`, `MANUAL`, `EXTERNAL`). The column on the left adds indicated
 airspeed, vertical speed, throttle, rpm, flaps, fuel and the height above the world's ground.
 
 ## What is not carried over
@@ -62,7 +62,8 @@ airspeed, vertical speed, throttle, rpm, flaps, fuel and the height above the wo
   as a level surface at the height under the aircraft; with `--listen` its ground is its own).
 - The session's wind and weather.
 - Wheels and their legs do not move on the model.
-- With `--listen`, time: the packets carry no usable clock, so the bridge assumes real time (`--realtime`).
+- With `--listen`, time: the packets carry no usable clock, so the bridge assumes real time (`--realtime`) and
+  stamps each packet with its arrival time, evened out. In-process, poses carry JSBSim's own time.
 
 ## Tested
 
