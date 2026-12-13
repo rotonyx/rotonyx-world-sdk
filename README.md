@@ -13,6 +13,7 @@ This repository is the open side of it:
 | `cpp/ws` | A small WebSocket hub and client (`fdm_world_ws`, POSIX sockets, no other dependencies) |
 | `python/rotonyx_world` | Python SDK (asyncio) |
 | `python/examples` | 18 examples from a box to a car, a plane, a walking man and camera effects; each has its own README |
+| `python/bridges` | outside simulators as participants: PX4 SIH and ArduPilot SITL over MAVLink, JSBSim; each a small program with a README |
 | `python/tests/sdk_test.py` | SDK test against a world server without a window |
 
 The world server and the viewer are free to use and come as binaries (releases of this repository); their source is

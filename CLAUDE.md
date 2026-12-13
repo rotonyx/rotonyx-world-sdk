@@ -8,6 +8,11 @@ flight engine (`../copter-fdm`) build against this repository.
 
 Rules (user, 2026-12-09):
 
+- Bridges (`python/bridges/`, index in its README): outside simulators as participants — PX4 SIH and ArduPilot SITL
+  over MAVLink (`mavlink_bridge.py`), JSBSim in-process or by native FDM packets (`jsbsim_fdm/`; the folder must not be
+  called `jsbsim`: it would shadow the package). Shared: `bridge_common.py` (placement, smoothing, models, FPV OSD).
+  `pymavlink` and `jsbsim` are LGPL, optional, installed by the user, imported only. Every bridge entity has a camera
+  `fpv`; the OSD (`osd` + `hud` overlays) goes to that camera only (user rule, 2026-12-13).
 - Everything here is product-facing and public: English, plain wording, no internal lesson numbers, no names of other
   products except as integration targets, no secrets or internal paths.
 - A protocol change starts here: `docs/protocol.md`, the C++ library, the Python SDK and frozen tests
@@ -22,6 +27,7 @@ Rules (user, 2026-12-09):
 ```bash
 cmake --preset debug && cmake --build --preset debug && ctest --preset debug
 python3 python/tests/sdk_test.py     # needs rotonyx-world-server: $ROTONYX_WORLD_SERVER or ../rotonyx-world/build/debug
+python3 python/tests/bridges_test.py # the simulator bridges on synthetic streams (pymavlink / jsbsim parts skip if missing)
 ```
 
 Reply to the user in Russian.

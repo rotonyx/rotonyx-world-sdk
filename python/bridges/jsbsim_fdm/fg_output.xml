@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<!-- JSBSim output directive: the aircraft's state as native FDM packets (version 24) to the bridge, 60 times a second.
+     JSBSim - -script=scripts/c1723.xml - -realtime - -logdirectivefile=fg_output.xml   (without the spaces in "- -") -->
+<output name="127.0.0.1" type="FLIGHTGEAR" protocol="UDP" port="5550" rate="60"/>

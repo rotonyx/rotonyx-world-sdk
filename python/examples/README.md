@@ -27,6 +27,16 @@ what the example shows, how to run it, and which calls it uses.
 | 20 | [Camera effects](20_camera_effects/README.md) | every camera effect side by side: lens, analog / digital noise, declared vs live level, a stack | — |
 | 21 | [A monster truck](21_monster_truck/README.md) | suspension seen at work: the server moves each wheel's slider, steering hinge and spin; logs and old cars to drive over | built-in vehicle |
 
+Outside simulators in the world — a flight stack or flight model with its own physics, shown through a bridge:
+
+| Bridge | Shows | Physics |
+|---|---|---|
+| [PX4 SIH](../bridges/px4_sih/README.md) | PX4 flying its simulation inside the firmware: MAVLink truth -> an entity, rotors, an FPV OSD | the firmware's |
+| [ArduPilot SITL](../bridges/ardupilot_sitl/README.md) | ArduPilot SITL with its built-in physics, the same way; a demo flight without a ground station | the firmware's |
+| [JSBSim](../bridges/jsbsim_fdm/README.md) | a light aeroplane on JSBSim, flown from the viewer's keys, rolling on the world's ground; or a JSBSim you run yourself | JSBSim's |
+
+What they share (placing the simulator in the world, the ground, smoothing, the OSD): [bridges/README.md](../bridges/README.md).
+
 **Physics**: *built-in* — the server moves the entity (gravity, the ground, the world, other bodies, pushes); you
 spawn it with `"physics": "server"` and send at most forces or a vehicle's controls. *Own* — your script moves it by
 streaming poses: anything that moves the way you program it (a plane, a walking man). *Static* — it stays put. A car
