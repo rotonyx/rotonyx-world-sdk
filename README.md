@@ -16,8 +16,14 @@ This repository is the open side of it:
 | `python/bridges` | outside simulators as participants: PX4 SIH and ArduPilot SITL over MAVLink, JSBSim; each a small program with a README |
 | `python/tests/sdk_test.py` | SDK test against a world server without a window |
 
-The world server and the viewer are free to use and come as binaries (releases of this repository); their source is
-not public.
+The world server and the viewer are free to use and come as programs for Linux and Windows; their source is not
+public.
+
+- **Documentation:** https://data.rotonyx.com/docs/index.html — overview, quick start, SDK guide, reference.
+- **Download** (version 0.2.0, about 270 MB each, checksums in
+  [SHA256SUMS](https://data.rotonyx.com/releases/SHA256SUMS)):
+  [Linux x86_64](https://data.rotonyx.com/releases/rotonyx-world-0.2.0-linux-x86_64.tar.gz),
+  [Windows x86_64](https://data.rotonyx.com/releases/rotonyx-world-0.2.0-windows-x86_64.zip).
 
 ## Build the C++ part
 
