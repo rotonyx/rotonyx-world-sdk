@@ -73,3 +73,7 @@ kbd { font-family: "IBM Plex Mono", monospace; }
 .md-banner{background:#0B0C0C;color:#F4F4EF;border-bottom:1px solid #2A2D2B}
 .md-banner .rtx-announce{font-size:.72rem}
 .md-banner a{color:#F2D21B;text-decoration:underline;text-underline-offset:2px}
+
+/* No text caret outside inputs (a browser's caret browsing shows one on any text) */
+html{caret-color:transparent}
+input,textarea{caret-color:auto}
