@@ -3,13 +3,13 @@
 # Brand: colours and fonts follow the Rotonyx brand tokens (docs/assets/rotonyx.css).
 site_name: Rotonyx World
 site_description: A shared 3D world on real terrain for simulators, scripts and flight controllers
-site_url: https://data.rotonyx.com/docs/
+site_url: https://docs.rotonyx.com/
 repo_url: https://github.com/rotonyx/rotonyx-world-sdk
 repo_name: rotonyx/rotonyx-world-sdk
 edit_uri: ""
 copyright: "Rotonyx is a trademark. Map data © OpenStreetMap contributors and others: see Data and licences."
 docs_dir: docs
-use_directory_urls: false       # every link names its .html file: the site can lie on plain object storage
+use_directory_urls: false       # every link names its .html file: old links (data.rotonyx.com/docs/…) keep their shape
 exclude_docs: |
   overrides/
 theme:

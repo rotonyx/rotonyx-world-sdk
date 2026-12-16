@@ -19,12 +19,13 @@ This repository is the open side of it:
 The world server and the viewer are free to use and come as programs for Linux and Windows; their source is not
 public.
 
-- **Documentation:** https://data.rotonyx.com/docs/index.html — overview, quick start, SDK guide, reference.
+- **Website:** https://world.rotonyx.com/ — what it is, pictures, downloads.
+- **Documentation:** https://docs.rotonyx.com/ — overview, quick start, SDK guide, reference.
 - **Download** (version 0.2.0, about 270 MB each, checksums in
   [SHA256SUMS](https://data.rotonyx.com/releases/SHA256SUMS)):
   [Linux x86_64](https://data.rotonyx.com/releases/rotonyx-world-0.2.0-linux-x86_64.tar.gz),
   [Windows x86_64](https://data.rotonyx.com/releases/rotonyx-world-0.2.0-windows-x86_64.zip). Free to use under the
-  [terms of use](https://data.rotonyx.com/docs/reference/terms.html); the SDK version 0.2.0 goes with it.
+  [terms of use](https://docs.rotonyx.com/reference/terms.html); the SDK version 0.2.0 goes with it.
 
 ## Build the C++ part
 

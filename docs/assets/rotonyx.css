@@ -68,3 +68,8 @@ svg.rtx-diagram text.a { fill: var(--rtx-accent); font-family: "IBM Plex Mono", 
 .rtx-cards b { display: block; font-family: var(--rtx-font-display); text-transform: uppercase; letter-spacing: .06em; margin-bottom: .25rem; }
 .rtx-cards span { font-size: .78rem; color: var(--md-default-fg-color--light); }
 kbd { font-family: "IBM Plex Mono", monospace; }
+
+/* Announce bar: the release and the other Rotonyx sites */
+.md-banner{background:#0B0C0C;color:#F4F4EF;border-bottom:1px solid #2A2D2B}
+.md-banner .rtx-announce{font-size:.72rem}
+.md-banner a{color:#F2D21B;text-decoration:underline;text-underline-offset:2px}
