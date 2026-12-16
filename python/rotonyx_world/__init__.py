@@ -25,6 +25,7 @@ import time
 import zlib
 
 import websockets
+import websockets.exceptions  # not loaded by "import websockets" alone in new versions
 
 __version__ = "0.1.0"    # of this package (pip); VERSION below is the protocol's
 
@@ -248,7 +249,7 @@ class World:
         self.limits = {}
         self.entities = {}          # every entity of the session: id -> description (with owner)
         self.handlers = {"input": [], "action": [], "entities": [], "removed": [], "view": [], "overlay": [],
-                         "effect": [], "weather": [], "error": [], "push": [], "solids": [], "watch": [],
+                         "effect": [], "weather": [], "time": [], "error": [], "push": [], "solids": [], "watch": [],
                          "chunks": [], "chunk": [], "contact": []}
         self.poses = {}             # other participants' entities: id -> latest {"t", "pos", "quat", "vel", "rate", "joints"}
         self._next = 0
@@ -257,6 +258,9 @@ class World:
         self._poses = {}            # id -> (pos, quat, joints, vel)
         self._t0 = time.monotonic()
         self._clock = None          # session time - time.monotonic(), from sync()
+        self._time_at = None        # (session time, time.monotonic()) of the last word of time control
+        self.time_rate = 1.0        # session seconds per real second
+        self.paused = False         # session time stands still
         self._tasks = set()         # running coroutine handlers (kept so they are not garbage-collected)
 
     @classmethod
@@ -278,6 +282,7 @@ class World:
         self.participant = w["participant"]
         self.session = w["session"]
         self.limits = w["limits"]
+        self.time_rate, self.paused = float(self.session.get("rate", 1.0)), bool(self.session.get("paused", False))
         try:
             await self.sync()
         except (WorldError, asyncio.TimeoutError):
@@ -306,13 +311,79 @@ class World:
             t1 = time.monotonic()
             if best is None or t1 - t0 < best:
                 best, self._clock = t1 - t0, float(m["time"]) - (t0 + t1) / 2
+                if self.paused or self.time_rate != 1.0:   # not a plain offset: session time now, running at the rate
+                    self._time_at = (float(m["time"]) + (0.0 if self.paused else (t1 - t0) / 2 * self.time_rate), t1)
         return best
 
     def session_time(self, local=None):
         """Session time (the host's clock, s) now, or at a moment of this computer's time.monotonic(). Pose frames
-        carry it, so viewers can put every participant's poses on one time line."""
+        carry it, so viewers can put every participant's poses on one time line. It follows time control: it stands
+        still while the session is paused and runs at the session's rate."""
         t = time.monotonic() if local is None else local
+        if self._time_at is not None:   # time control spoke: session time s0 at local l0, running at `rate` since
+            s0, l0 = self._time_at
+            return s0 + (0.0 if self.paused else (t - l0) * self.time_rate)
         return t + self._clock if self._clock is not None else t - self._t0
+
+    # ---- time control ----
+
+    async def set_time(self, rate=None, paused=None, step=None):
+        """Time control of the session, for every participant: rate (session seconds per real second, 0.05 … 20),
+        paused (True / False), step (seconds to move a paused session on, up to 10). Only what is given changes.
+        Returns the session time after the change. Everyone gets a "time" message (handlers["time"]); a simulation
+        that is a participant must follow it itself — see run_clock()."""
+        m = {"type": "time"}
+        if rate is not None:
+            m["rate"] = float(rate)
+        if paused is not None:
+            m["paused"] = bool(paused)
+        if step is not None:
+            m["step"] = float(step)
+        r = await self.request(m)
+        self._take_time(r)
+        return float(r.get("time", self.session_time()))
+
+    async def pause(self):
+        return await self.set_time(paused=True)
+
+    async def resume(self, rate=None):
+        return await self.set_time(paused=False, rate=rate)
+
+    async def step(self, seconds):
+        """Move a paused session on by this many seconds (pauses it first if it runs)."""
+        if not self.paused:
+            await self.set_time(paused=True)
+        return await self.set_time(step=seconds)
+
+    def _take_time(self, m):
+        if "time" not in m or "rate" not in m:
+            return
+        self._time_at = (float(m["time"]), time.monotonic())
+        self.time_rate, self.paused = float(m["rate"]), bool(m.get("paused", False))
+
+    async def run_clock(self, hz, max_dt=0.1):
+        """A simulation loop that obeys time control: yields (t, dt) in SESSION time about hz times a real second —
+        dt is 0 … max_dt seconds of session time since the last turn (nothing is yielded while the session is paused,
+        a step yields its seconds, a rate of 2 yields twice the usual dt). Step your model by dt and stamp its poses
+        with t:
+
+            async for t, dt in world.run_clock(60):
+                model.step(dt)
+                world.set_pose(entity, model.pos)
+                await world.send_poses(t)
+        """
+        last = self.session_time()
+        while True:
+            await asyncio.sleep(1.0 / hz)
+            now = self.session_time()
+            dt = now - last
+            if dt <= 0.0:
+                continue
+            while dt > 1e-9:                # a long step or a stall: in pieces a model can take
+                part = min(dt, max_dt)
+                last += part
+                dt -= part
+                yield last, part
 
     def to_ned(self, lat, lon, alt=None):
         """Degrees (and metres above sea level) -> metres NED from the session origin. Flat-earth approximation: fine
@@ -418,6 +489,8 @@ class World:
             elif t == "removed":
                 for i in j["entity_ids"]:
                     self.entities.pop(i, None)
+            elif t == "time":
+                self._take_time(j)
             for fn in self.handlers.get(t, []):
                 r = fn(j)
                 if asyncio.iscoroutine(r):

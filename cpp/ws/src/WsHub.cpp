@@ -1,16 +1,8 @@
 #include "fdm/world/host/WsHub.h"
 
-#include <arpa/inet.h>
-#include <fcntl.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
-#include <poll.h>
-#include <sys/eventfd.h>
-#include <sys/socket.h>
-#include <unistd.h>
+#include "Net.h"
 
 #include <array>
-#include <cerrno>
 #include <cstring>
 #include <vector>
 
@@ -89,24 +81,21 @@ std::string websocket_accept(const std::string& key) {
     return base64(h.data(), h.size());
 }
 
-WsHub::WsHub() : wake_fd_(::eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC)) {}
+WsHub::WsHub() : wake_fd_(net::wake_open()) {}
 
 WsHub::~WsHub() {
     shutdown();
-    if (wake_fd_ >= 0) ::close(wake_fd_);
+    net::wake_close(wake_fd_);
 }
 
 void WsHub::wake() {
-    const std::uint64_t one = 1;
-    if (wake_fd_ < 0) return;
-    [[maybe_unused]] const auto n = ::write(wake_fd_, &one, sizeof one);
+    net::wake_signal(wake_fd_);
 }
 
 bool WsHub::listen(const std::string& bind, std::uint16_t port, std::string* error) {
     shutdown();
-    listen_fd_ = ::socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
-    const int one = 1;
-    ::setsockopt(listen_fd_, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    listen_fd_ = net::tcp_socket();
+    net::listen_alone(listen_fd_);
     sockaddr_in a{};
     a.sin_family = AF_INET;
     a.sin_port = htons(port);
@@ -115,47 +104,43 @@ bool WsHub::listen(const std::string& bind, std::uint16_t port, std::string* err
         shutdown();
         return false;
     }
-    if (::bind(listen_fd_, reinterpret_cast<sockaddr*>(&a), sizeof a) != 0 || ::listen(listen_fd_, 16) != 0) {
-        if (error) *error = "cannot listen on " + bind + ":" + std::to_string(port) + ": " + std::strerror(errno);
+    const auto ls = net::poll_of(listen_fd_, 0).fd;   // the socket in the system's own type
+    if (::bind(ls, reinterpret_cast<sockaddr*>(&a), sizeof a) != 0 || ::listen(ls, 16) != 0) {
+        if (error) *error = "cannot listen on " + bind + ":" + std::to_string(port) + ": " + net::last_error();
         shutdown();
         return false;
     }
     socklen_t len = sizeof a;
-    ::getsockname(listen_fd_, reinterpret_cast<sockaddr*>(&a), &len);
+    ::getsockname(ls, reinterpret_cast<sockaddr*>(&a), &len);
     port_ = ntohs(a.sin_port);
     return true;
 }
 
 void WsHub::shutdown() {
-    for (auto& [id, c] : clients_) ::close(c.fd);
+    for (auto& [id, c] : clients_) net::close_socket(c.fd);
     clients_.clear();
-    if (listen_fd_ >= 0) ::close(listen_fd_);
+    net::close_socket(listen_fd_);
     listen_fd_ = -1;
 }
 
 void WsHub::poll(int timeout_ms) {
-    std::vector<pollfd> fds;
+    std::vector<net::PollFd> fds;
     std::vector<ClientId> ids;
-    fds.push_back({listen_fd_, POLLIN, 0});
-    fds.push_back({wake_fd_, POLLIN, 0});
+    fds.push_back(net::poll_of(listen_fd_, POLLIN));
+    fds.push_back(net::poll_of(wake_fd_, POLLIN));
     for (auto& [id, c] : clients_) {
-        fds.push_back({c.fd, static_cast<short>(POLLIN | (c.tx.empty() ? 0 : POLLOUT)), 0});
+        fds.push_back(net::poll_of(c.fd, static_cast<short>(POLLIN | (c.tx.empty() ? 0 : POLLOUT))));
         ids.push_back(id);
     }
-    if (::poll(fds.data(), fds.size(), timeout_ms) <= 0) return;
-    if (fds[1].revents & POLLIN) {
-        std::uint64_t n = 0;
-        [[maybe_unused]] const auto r = ::read(wake_fd_, &n, sizeof n);
-    }
+    if (net::poll_all(fds.data(), fds.size(), timeout_ms) <= 0) return;
+    if (fds[1].revents & POLLIN) net::wake_drain(wake_fd_);
 
     if (fds[0].revents & POLLIN) {
         for (;;) {
             sockaddr_in a{};
-            socklen_t len = sizeof a;
-            const int fd = ::accept4(listen_fd_, reinterpret_cast<sockaddr*>(&a), &len, SOCK_NONBLOCK | SOCK_CLOEXEC);
+            const int fd = net::accept_from(listen_fd_, &a);
             if (fd < 0) break;
-            const int one = 1;
-            ::setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);  // poses go out at once, no Nagle batching
+            net::set_option(fd, IPPROTO_TCP, TCP_NODELAY, 1);  // poses go out at once, no Nagle batching
             char ip[INET_ADDRSTRLEN] = {};
             ::inet_ntop(AF_INET, &a.sin_addr, ip, sizeof ip);
             Client c;
@@ -178,12 +163,12 @@ void WsHub::poll(int timeout_ms) {
             char buf[65536];
             bool gone = false;
             for (;;) {
-                const ssize_t n = ::recv(c.fd, buf, sizeof buf, 0);
+                const long long n = net::recv_some(c.fd, buf, sizeof buf);
                 if (n > 0) {
                     c.rx.append(buf, static_cast<std::size_t>(n));
                     continue;
                 }
-                if (n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK)) gone = true;
+                if (n == 0 || !net::would_block()) gone = true;
                 break;
             }
             if (!c.open && !handshake(c)) gone = true;
@@ -194,9 +179,9 @@ void WsHub::poll(int timeout_ms) {
             }
         }
         if (!c.tx.empty()) {
-            const ssize_t n = ::send(c.fd, c.tx.data(), c.tx.size(), MSG_NOSIGNAL);
+            const long long n = net::send_some(c.fd, c.tx.data(), c.tx.size());
             if (n > 0) c.tx.erase(0, static_cast<std::size_t>(n));
-            else if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK) dead.push_back(ids[i]);
+            else if (n < 0 && !net::would_block()) dead.push_back(ids[i]);
         }
         if (c.closing && c.tx.empty()) dead.push_back(ids[i]);
     }
@@ -324,7 +309,7 @@ void WsHub::drop(ClientId id) {
     const auto it = clients_.find(id);
     if (it == clients_.end()) return;
     const bool was_open = it->second.open;
-    ::close(it->second.fd);
+    net::close_socket(it->second.fd);
     clients_.erase(it);
     if (was_open && h_.disconnected) h_.disconnected(id);
 }

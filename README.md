@@ -12,7 +12,7 @@ This repository is the open side of it:
 | `cpp/proto` | C++20 reference library of the protocol (`fdm_world_proto`, depends on nlohmann-json only) |
 | `cpp/ws` | A small WebSocket hub and client (`fdm_world_ws`, POSIX sockets, no other dependencies) |
 | `python/rotonyx_world` | Python SDK (asyncio) |
-| `python/examples` | 22 examples from a box to a car, a plane, a walking man and camera effects; each has its own README |
+| `python/examples` | 23 examples from a box to a car, a plane, a walking man and camera effects; each has its own README |
 | `python/bridges` | outside simulators as participants: PX4 SIH and ArduPilot SITL over MAVLink, JSBSim; each a small program with a README |
 | `python/tests/sdk_test.py` | SDK test against a world server without a window |
 

@@ -14,6 +14,13 @@ Rules (user, 2026-12-09):
   `pymavlink` and `jsbsim` are LGPL, optional, installed by the user, imported only. Every bridge entity has a camera
   `fpv`; the bridge draws its own OSD on the 2D canvas for that camera only (`rotonyx_osd` + `bc.show_osd`).
   Bridges pass samples on stamped with their own session time (no resampling); the viewer interpolates.
+- **Time control (protocol 8.1, 2026-12-16):** message `time {rate 0.05…20, paused, step ≤ 10 s (paused only)}` from
+  any participant; the host scales its session clock, tells everybody `time {time, rate, paused}` (also in
+  `welcome.session`), and paces the bodies the server moves. A simulating participant follows by itself: Python
+  `set_time / pause / resume / step`, `time_rate`, `paused`, `run_clock(hz)` (yields session `(t, dt)`); example 23;
+  live checks in `python/tests/sdk_test.py`. The bridges do not follow it yet (their simulators run on their own).
+- **The C++ libraries build for Windows too** (MinGW-w64): sockets go through `cpp/ws/src/Net.h` (Winsock / POSIX
+  behind one set of calls; never call `::socket`, `::poll`, `errno` directly in `WsHub` / `WsClient`).
 - Python SDK clock: `World.sync()` (ping, on connect) -> `session_time()`; `send_poses` stamps session time. The
 - **The world has no OSD (user decision 2026-12-13, final).** The protocol and the viewer know only a 2D canvas
   (overlay kind `canvas`, old name `hud`; `docs/canvas.md`, protocol section 5): text, lines, polylines, polygons,

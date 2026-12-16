@@ -181,6 +181,8 @@ Welcome welcome_from_json(const json& j) {
     const json& o = field(s, "origin");
     w.session.origin = {num(o, "lat", 0.0), num(o, "lon", 0.0), num(o, "alt", 0.0)};
     w.session.time = num(s, "time", 0.0);
+    w.session.rate = num(s, "rate", 1.0);
+    w.session.paused = s.contains("paused") && s["paused"].is_boolean() && s["paused"].get<bool>();
     w.session.world_seed = field(s, "world_seed").is_null() ? 0 : uint(field(s, "world_seed"), "world_seed");
     w.session.data_version = str(s, "data_version", false);
     const json& we = field(s, "weather");
@@ -219,6 +221,8 @@ json to_json(const Welcome& w, std::optional<std::uint64_t> re) {
             {{"id", s.id},
              {"origin", {{"lat", s.origin.lat}, {"lon", s.origin.lon}, {"alt", s.origin.alt}}},
              {"time", s.time},
+             {"rate", s.rate},
+             {"paused", s.paused},
              {"world_seed", s.world_seed},
              {"data_version", s.data_version},
              {"weather",

@@ -112,6 +112,42 @@ async def run(url):
         except asyncio.CancelledError:
             pass
 
+    print("N. time control: rate, pause, step; a second participant's clock follows")
+    async with World.connect(url, name="bench") as a, World.connect(url, name="sim") as b:
+        said = []
+        b.on("time", lambda m: said.append(m))
+        t0 = await a.set_time(rate=0.5)
+        await asyncio.sleep(1.0)
+        d = b.session_time() - t0
+        check(0.4 < d < 0.62, f"half rate: 1 s of real time is {d:.2f} s of session time for the other participant")
+        t1 = await a.pause()
+        await asyncio.sleep(0.5)
+        check(b.paused and abs(b.session_time() - t1) < 0.02 and abs(a.session_time() - t1) < 1e-6, "paused: the clock stands for both")
+        t2 = await a.step(0.25)
+        await asyncio.sleep(0.2)
+        check(abs(t2 - t1 - 0.25) < 1e-6 and abs(b.session_time() - t2) < 1e-6, "a step moves it on by exactly 0.25 s")
+        got = []
+
+        async def loop():
+            async for t, dt in b.run_clock(100):
+                got.append(dt)
+        task = asyncio.create_task(loop())
+        await asyncio.sleep(0.3)
+        check(not got, "run_clock yields nothing while paused")
+        await a.step(0.3)
+        await asyncio.sleep(0.3)
+        check(abs(sum(got) - 0.3) < 1e-6 and max(got) <= 0.1 + 1e-9, f"run_clock yields the step in pieces ({len(got)} pieces, {sum(got):.3f} s)")
+        await a.set_time(paused=False, rate=1.0)
+        await asyncio.sleep(0.5)
+        task.cancel()
+        check(0.35 < sum(got) - 0.3 < 0.65, f"and runs again at rate 1 ({sum(got) - 0.3:.2f} s in 0.5 s)")
+        check(len(said) >= 5 and not b.paused and b.time_rate == 1.0, f"everyone was told every change ({len(said)} messages)")
+        try:
+            await a.request({"type": "time", "step": 0.1})
+            check(False, "a step while running is refused")
+        except WorldError as e:
+            check(e.code == "not_allowed", "a step while running is refused")
+
 
 def main():
     ap = argparse.ArgumentParser()

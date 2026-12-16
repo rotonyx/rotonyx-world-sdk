@@ -85,6 +85,8 @@ struct SessionInfo {
     std::string id;
     GeoOrigin origin;
     double time = 0.0;              // session s
+    double rate = 1.0;              // session seconds per real second (time control, protocol section "Time")
+    bool paused = false;            // session time stands still
     std::uint64_t world_seed = 0;   // placement and motion (trees, houses, traffic)
     std::string data_version;       // open data set: same seed + same version = same world
     Weather weather;

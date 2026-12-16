@@ -1,15 +1,7 @@
 #include "fdm/world/host/WsClient.h"
 
-#include <arpa/inet.h>
-#include <fcntl.h>
-#include <netdb.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
-#include <poll.h>
-#include <sys/socket.h>
-#include <unistd.h>
+#include "Net.h"
 
-#include <cerrno>
 #include <chrono>
 #include <cstring>
 
@@ -39,33 +31,32 @@ bool WsClient::connect(const std::string& url, int timeout_ms, std::string* erro
     const std::string host = hostport.substr(0, colon);
     const std::string port = colon == std::string::npos ? "80" : hostport.substr(colon + 1);
 
+    net::start();
     addrinfo hints{}, *res = nullptr;
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
     if (::getaddrinfo(host.c_str(), port.c_str(), &hints, &res) != 0 || !res) return fail("cannot resolve " + host);
-    fd_ = ::socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
-    const int rc = ::connect(fd_, res->ai_addr, res->ai_addrlen);
+    fd_ = net::tcp_socket();
+    const int rc = ::connect(static_cast<decltype(net::PollFd{}.fd)>(fd_), res->ai_addr, static_cast<int>(res->ai_addrlen));
+    const bool on_its_way = rc == 0 || net::in_progress();
+    const std::string why = on_its_way ? "" : net::last_error();
     ::freeaddrinfo(res);
-    if (rc != 0 && errno != EINPROGRESS) return fail(std::string("connect: ") + std::strerror(errno));
+    if (!on_its_way) return fail("connect: " + why);
     const std::int64_t deadline = now_ms() + timeout_ms;
-    pollfd p{fd_, POLLOUT, 0};
-    if (::poll(&p, 1, timeout_ms) <= 0) return fail("connect timeout " + url);
-    int err = 0;
-    socklen_t len = sizeof err;
-    ::getsockopt(fd_, SOL_SOCKET, SO_ERROR, &err, &len);
-    if (err != 0) return fail(std::string("connect: ") + std::strerror(err));
-    const int one = 1;
-    ::setsockopt(fd_, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+    net::PollFd p = net::poll_of(fd_, POLLOUT);
+    if (net::poll_all(&p, 1, timeout_ms) <= 0) return fail("connect timeout " + url);
+    if (const int err = net::socket_error(fd_); err != 0) return fail("connect: " + net::error_text(err));
+    net::set_option(fd_, IPPROTO_TCP, TCP_NODELAY, 1);
 
     const std::string key = "dGhlIHNhbXBsZSBub25jZQ==";  // the key is not secret: the server only proves it speaks the protocol
     tx_ = "GET " + path + " HTTP/1.1\r\nHost: " + hostport + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
           "Sec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\n\r\n";
     while (now_ms() < deadline) {
         if (!flush()) return fail("handshake send failed");
-        pollfd q{fd_, POLLIN, 0};
-        if (::poll(&q, 1, 20) > 0) {
+        net::PollFd q = net::poll_of(fd_, POLLIN);
+        if (net::poll_all(&q, 1, 20) > 0) {
             char buf[4096];
-            const ssize_t n = ::recv(fd_, buf, sizeof buf, 0);
+            const long long n = net::recv_some(fd_, buf, sizeof buf);
             if (n <= 0) return fail("closed during handshake");
             rx_.append(buf, static_cast<std::size_t>(n));
         }
@@ -81,19 +72,19 @@ bool WsClient::connect(const std::string& url, int timeout_ms, std::string* erro
 }
 
 void WsClient::close() {
-    if (fd_ >= 0) ::close(fd_);
+    net::close_socket(fd_);
     fd_ = -1;
     rx_.clear(), tx_.clear(), msg_.clear();
 }
 
 bool WsClient::flush() {
     while (!tx_.empty()) {
-        const ssize_t n = ::send(fd_, tx_.data(), tx_.size(), MSG_NOSIGNAL);
+        const long long n = net::send_some(fd_, tx_.data(), tx_.size());
         if (n > 0) {
             tx_.erase(0, static_cast<std::size_t>(n));
             continue;
         }
-        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return true;  // write the rest next time
+        if (n < 0 && net::would_block()) return true;  // write the rest next time
         return false;
     }
     return true;
@@ -139,16 +130,16 @@ std::vector<WsClient::Message> WsClient::poll(int timeout_ms) {
         close();
         return out;
     }
-    pollfd p{fd_, POLLIN, 0};
-    if (::poll(&p, 1, timeout_ms) > 0) {
+    net::PollFd p = net::poll_of(fd_, POLLIN);
+    if (net::poll_all(&p, 1, timeout_ms) > 0) {
         char buf[65536];
         for (;;) {
-            const ssize_t n = ::recv(fd_, buf, sizeof buf, 0);
+            const long long n = net::recv_some(fd_, buf, sizeof buf);
             if (n > 0) {
                 rx_.append(buf, static_cast<std::size_t>(n));
                 continue;
             }
-            if (n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK)) {
+            if (n == 0 || !net::would_block()) {
                 close();
                 return out;
             }

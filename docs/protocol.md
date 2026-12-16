@@ -48,6 +48,8 @@ host -> participant   {"type":"welcome","re":1,"participant":7,"session":{...},"
 | `id` | string | Session id; changes on host restart. |
 | `origin` | {lat, lon, alt} | Degrees, degrees, metres above sea level of NED (0, 0, 0). |
 | `time` | number | Session time now, s. |
+| `rate` | number | Session seconds per real second (time control, section 8.1); 1 unless someone changed it. Missing = 1. |
+| `paused` | boolean | Session time stands still. Missing = false. |
 | `world_seed` | integer | Seed of placement (trees, houses, props) and of moving traffic. |
 | `data_version` | string | Version of the open-data set. Equal seed + equal data version = equal world. |
 | `weather` | object | See section 8. |
@@ -230,6 +232,30 @@ m/s). Turbulence itself is computed by each physics participant on its own. Any 
 `{type: "weather", id, weather: {...only the fields to change}}` → `result`; values out of range are refused with
 `bad_message`. A physics participant in a session takes the session's weather and does not let its own interface change
 it.
+
+### 8.1 Time control
+
+The session clock can run slower or faster than real time, stand still, and be moved on by a step while it stands —
+for tests that must not depend on the speed of the machine, for teaching, for looking at a moment closely.
+
+`{type: "time", id, rate?, paused?, step?}` → `result {time, rate, paused}`; only the fields given change:
+
+| Field | Meaning |
+|---|---|
+| `rate` | Session seconds per real second, 0.05 … 20. |
+| `paused` | `true`: session time stands still. `false`: it runs again at `rate`. |
+| `step` | Seconds (above 0, up to 10) to move a **paused** session on; `not_allowed` while it runs. |
+
+Any participant may send it (as with the weather, version 1 has no rights). After every change the host tells
+everybody `{type: "time", time, rate, paused}`: the session time at that moment and how it runs from there. `welcome`
+carries the same in `session.time`, `session.rate`, `session.paused`, and `pong.time` is always the session time, so a
+participant can keep the clock as "time `T` at my moment `L`, since then × `rate`".
+
+What follows it: session time itself (pose frames are stamped with it, so a viewer shows a paused world as still),
+and the bodies the server moves (section 10: they stop, run slower or faster, or make exactly the step). **A
+participant that simulates something follows it on its own** — it steps its model by the session time that passed
+and sends nothing new while the session stands; the Python SDK has `run_clock(hz)` for that. A participant that
+ignores time control keeps moving at its own pace: the host does not hold anyone's poses back.
 
 ## 9. The world in chunks (version 2)
 

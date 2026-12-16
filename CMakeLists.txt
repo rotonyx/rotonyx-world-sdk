@@ -28,7 +28,10 @@ target_include_directories(fdm_world_proto PUBLIC cpp/proto/include)
 target_link_libraries(fdm_world_proto PUBLIC nlohmann_json::nlohmann_json PRIVATE fdm_warnings)
 
 # WebSocket: a multi-client hub (servers) and a client (participants), own code, poll-based, POSIX sockets.
-add_library(fdm_world_ws STATIC cpp/ws/src/WsHub.cpp cpp/ws/src/WsClient.cpp)
+add_library(fdm_world_ws STATIC cpp/ws/src/WsHub.cpp cpp/ws/src/WsClient.cpp cpp/ws/src/Net.cpp)
+if(WIN32)
+    target_link_libraries(fdm_world_ws PUBLIC ws2_32)
+endif()
 target_include_directories(fdm_world_ws PUBLIC cpp/ws/include)
 target_link_libraries(fdm_world_ws PUBLIC Threads::Threads PRIVATE fdm_warnings)
 
