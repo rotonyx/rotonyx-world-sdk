@@ -27,7 +27,7 @@ import zlib
 import websockets
 import websockets.exceptions  # not loaded by "import websockets" alone in new versions
 
-__version__ = "0.1.0"    # of this package (pip); VERSION below is the protocol's
+__version__ = "0.1.1"    # of this package (pip); VERSION below is the protocol's
 
 PROTOCOL = "rotonyx/world"
 VERSION = 1
@@ -256,9 +256,10 @@ class World:
         self._waiting = {}
         self._reader = None
         self._poses = {}            # id -> (pos, quat, joints, vel)
-        self._t0 = time.monotonic()
-        self._clock = None          # session time - time.monotonic(), from sync()
-        self._time_at = None        # (session time, time.monotonic()) of the last word of time control
+        self._t0 = time.perf_counter()
+        self._clock = None          # session time - time.perf_counter(), from sync()
+        self._tick_at = None        # the moment (time.perf_counter()) the current turn of ticks() stands for
+        self._time_at = None        # (session time, time.perf_counter()) of the last word of time control
         self.time_rate = 1.0        # session seconds per real second
         self.paused = False         # session time stands still
         self._tasks = set()         # running coroutine handlers (kept so they are not garbage-collected)
@@ -306,9 +307,9 @@ class World:
         computers' clocks drift. Returns the best round trip, s."""
         best = None
         for _ in range(rounds):
-            t0 = time.monotonic()
+            t0 = time.perf_counter()
             m = await self.request({"type": "ping", "t": t0}, timeout=2.0)
-            t1 = time.monotonic()
+            t1 = time.perf_counter()
             if best is None or t1 - t0 < best:
                 best, self._clock = t1 - t0, float(m["time"]) - (t0 + t1) / 2
                 if self.paused or self.time_rate != 1.0:   # not a plain offset: session time now, running at the rate
@@ -316,10 +317,11 @@ class World:
         return best
 
     def session_time(self, local=None):
-        """Session time (the host's clock, s) now, or at a moment of this computer's time.monotonic(). Pose frames
+        """Session time (the host's clock, s) now, or at a moment of this computer's time.perf_counter() — the clock
+        the SDK keeps time by: on Windows time.monotonic() moves in steps of 15.6 ms, and poses stamped by it jerk. Pose frames
         carry it, so viewers can put every participant's poses on one time line. It follows time control: it stands
         still while the session is paused and runs at the session's rate."""
-        t = time.monotonic() if local is None else local
+        t = time.perf_counter() if local is None else local
         if self._time_at is not None:   # time control spoke: session time s0 at local l0, running at `rate` since
             s0, l0 = self._time_at
             return s0 + (0.0 if self.paused else (t - l0) * self.time_rate)
@@ -358,7 +360,7 @@ class World:
     def _take_time(self, m):
         if "time" not in m or "rate" not in m:
             return
-        self._time_at = (float(m["time"]), time.monotonic())
+        self._time_at = (float(m["time"]), time.perf_counter())
         self.time_rate, self.paused = float(m["rate"]), bool(m.get("paused", False))
 
     async def run_clock(self, hz, max_dt=0.1):
@@ -598,22 +600,34 @@ class World:
         self._poses[entity_id] = (tuple(pos), tuple(quat or yaw_quat(yaw)), tuple(joints), vel)
 
     async def send_poses(self, t=None):
-        """Send the poses set since the last call as one frame. t: the session time they are valid at (default: now;
-        session_time(local) turns a moment of your own clock into it). Viewers draw between frames by these times,
-        so poses sent late or unevenly still move evenly if their times are right."""
+        """Send the poses set since the last call as one frame. t: the session time they are valid at; default: the
+        moment of the current turn inside ticks(), else now (session_time(local) turns a moment of your own clock
+        into it). Viewers draw between frames by these times, so poses sent late or unevenly still move evenly if
+        their times are right."""
         if not self._poses:
             return
-        await self.ws.send(encode_pose_frame(self.session_time() if t is None else t, self._poses))
+        if t is None:   # inside ticks(): the turn's own moment (unless the loop is far behind); else now
+            at = self._tick_at
+            t = self.session_time(at if at is not None and abs(time.perf_counter() - at) < 0.25 else None)
+        await self.ws.send(encode_pose_frame(t, self._poses))
         self._poses = {}
 
     async def ticks(self, hz):
-        """Yield the time since the first tick, hz times a second (keeps the rate, does not drift)."""
-        t0 = time.monotonic()
+        """A loop hz times a second for a model stepped by a fixed dt = 1 / hz: yields the time since the first
+        turn, k / hz — exactly, whatever the system's timers do. A turn may start late (Windows wakes a sleeping
+        program only every 15.6 ms), so it stands for its own moment, not for "now": send_poses() inside the loop
+        stamps the poses with the turn's moment, and viewers, which draw by those stamps, see even motion. The rate
+        is kept without drift; after a stall the loop catches up."""
+        t0 = time.perf_counter()
         k = 0
-        while True:
-            yield time.monotonic() - t0
-            k += 1
-            await asyncio.sleep(max(0.0, t0 + k / hz - time.monotonic()))
+        try:
+            while True:
+                self._tick_at = t0 + k / hz
+                yield k / hz
+                k += 1
+                await asyncio.sleep(max(0.0, t0 + k / hz - time.perf_counter()))
+        finally:
+            self._tick_at = None
 
 
 def encode_pose_frame(t, poses):

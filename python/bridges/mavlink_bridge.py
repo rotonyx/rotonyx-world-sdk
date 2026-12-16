@@ -254,7 +254,7 @@ class Link(threading.Thread):
                 if mav is None:
                     mav = mavutil.mavlink_connection(self.connect, source_system=254, source_component=190)
                 m = mav.recv_match(blocking=True, timeout=0.2)
-                now = time.monotonic()
+                now = time.perf_counter()
                 if m is not None and m.get_type() != "BAD_DATA" and m.get_srcComponent() in (0, 1):
                     with self.state.lock:
                         self.state.handle(m, now)
@@ -362,7 +362,7 @@ async def bridge(args, title, start_hint, demo=None, report=None):
             delay = args.delay if args.delay is not None else (0.0 if source.startswith("truth") else 0.08)
             agl, last, osd_at, height_at, sent = 0.0, None, 0.0, -1.0, 0
             async for t in w.ticks(HZ if delay > 0.0 else 2 * HZ):
-                now = time.monotonic()
+                now = time.perf_counter()
                 with state.lock:
                     at = now - delay if delay > 0.0 else state.pos.t[-1]
                     p, q = state.pos.at(at), state.att.at(at)

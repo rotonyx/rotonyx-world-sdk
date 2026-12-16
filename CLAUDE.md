@@ -21,6 +21,15 @@ Rules (user, 2026-12-09):
   live checks in `python/tests/sdk_test.py`. The bridges do not follow it yet (their simulators run on their own).
 - **The C++ libraries build for Windows too** (MinGW-w64): sockets go through `cpp/ws/src/Net.h` (Winsock / POSIX
   behind one set of calls; never call `::socket`, `::poll`, `errno` directly in `WsHub` / `WsClient`).
+- **The documentation site (2026-12-16):** MkDocs Material (`mkdocs.yml`, sources in `docs/`, brand style
+  `docs/assets/rotonyx.css`, diagrams as inline SVG with the classes of that file): overview, components, quick
+  start, SDK guide, reference (`protocol.md` and `canvas.md` are pages of it; `reference/python.md` is written from
+  the module's docstrings — regenerate it when the calls change). Build: `pip install "mkdocs-material>=9.5,<10"`,
+  `mkdocs build -d /tmp/site`; published as plain files at `https://data.rotonyx.com/docs/index.html`
+  (`use_directory_urls: false`: object storage serves no directory index; fonts are fetched at build time by the
+  `privacy` plugin and served from the site). Every link must name a page of the site or a full GitHub address.
+- **Clocks:** the SDK keeps time by `time.perf_counter()`, never `time.monotonic()` (15.6 ms steps on Windows);
+  `ticks(hz)` stands for exactly `k / hz` and `send_poses()` inside it stamps the turn's own moment.
 - Python SDK clock: `World.sync()` (ping, on connect) -> `session_time()`; `send_poses` stamps session time. The
 - **The world has no OSD (user decision 2026-12-13, final).** The protocol and the viewer know only a 2D canvas
   (overlay kind `canvas`, old name `hud`; `docs/canvas.md`, protocol section 5): text, lines, polylines, polygons,

@@ -1,0 +1,86 @@
+# The Rotonyx World documentation site (built with MkDocs Material, MIT; a build tool only, nothing of it is shipped
+# in the SDK):  pip install "mkdocs-material>=9.5,<10"  &&  mkdocs serve   |   mkdocs build -> site/
+# Brand: colours and fonts follow the Rotonyx brand tokens (docs/assets/rotonyx.css).
+site_name: Rotonyx World
+site_description: A shared 3D world on real terrain for simulators, scripts and flight controllers
+site_url: https://data.rotonyx.com/docs/
+repo_url: https://github.com/rotonyx/rotonyx-world-sdk
+repo_name: rotonyx/rotonyx-world-sdk
+edit_uri: ""
+copyright: "Rotonyx is a trademark. Map data © OpenStreetMap contributors and others: see Data and licences."
+docs_dir: docs
+use_directory_urls: false       # every link names its .html file: the site can lie on plain object storage
+exclude_docs: |
+  overrides/
+theme:
+  name: material
+  custom_dir: docs/overrides
+  logo: assets/mark.svg
+  favicon: assets/favicon.svg
+  font:
+    text: Manrope
+    code: IBM Plex Mono
+  palette:
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle: {icon: material/weather-sunny, name: Light}
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle: {icon: material/weather-night, name: Dark}
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - content.tabs.link
+    - search.highlight
+    - toc.follow
+extra_css:
+  - assets/rotonyx.css
+plugins:
+  - search
+  - privacy          # fonts are fetched once at build time and served from the site itself: no third-party requests
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight: {anchor_linenums: true}
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed: {alternate_style: true}
+  - pymdownx.keys
+nav:
+  - Overview:
+      - What it is: index.md
+      - How it works: how-it-works.md
+  - Components:
+      - World server: components/server.md
+      - Viewer: components/viewer.md
+      - SDK: components/sdk.md
+      - Bridges: components/bridges.md
+      - World data: components/world-data.md
+  - Quick start: quickstart.md
+  - SDK guide:
+      - Before you write: guide/index.md
+      - Your first participant: guide/first-participant.md
+      - Entities and models: guide/entities.md
+      - Moving things: guide/moving.md
+      - Asking the world: guide/world-queries.md
+      - Bodies the server moves: guide/server-physics.md
+      - Cameras and input: guide/cameras-input.md
+      - Drawing on the screen: guide/canvas.md
+      - Weather and time: guide/weather-time.md
+      - Examples: guide/examples.md
+  - Reference:
+      - Protocol: protocol.md
+      - 2D canvas items: canvas.md
+      - Python calls: reference/python.md
+      - Server options: reference/server.md
+      - Viewer keys and settings: reference/viewer.md
+      - Data and licences: reference/licences.md

@@ -1,0 +1,70 @@
+/* Rotonyx brand on the documentation site (direction "Goggles"): video black, OSD white, one signal-yellow accent;
+   Jura for headlines, Manrope for text, IBM Plex Mono for code. The light scheme is paper and ink; yellow is never
+   text on a light background. Tokens: the brand repository's tokens.json. */
+:root {
+  --rtx-black: #0B0C0C; --rtx-white: #F4F4EF; --rtx-signal: #F2D21B; --rtx-field: #3E4A38;
+  --rtx-dusk: #5B7079; --rtx-grey: #9A9C96; --rtx-paper: #EDEDE6; --rtx-ink: #1A1C1B;
+  --rtx-font-display: "Jura", "Manrope", system-ui, sans-serif;
+}
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #0B0C0C;
+  --md-default-fg-color: #F4F4EF;
+  --md-default-fg-color--light: #c9cac4;
+  --md-default-fg-color--lighter: #9A9C96;
+  --md-default-fg-color--lightest: #2a2c2b;
+  --md-primary-fg-color: #0B0C0C;
+  --md-primary-bg-color: #F4F4EF;
+  --md-accent-fg-color: #F2D21B;
+  --md-typeset-a-color: #F2D21B;
+  --md-code-bg-color: #161817;
+  --md-code-fg-color: #e6e6df;
+  --md-footer-bg-color: #0B0C0C;
+  --md-footer-bg-color--dark: #060707;
+  --rtx-line: #F4F4EF; --rtx-soft: #9A9C96; --rtx-accent: #F2D21B; --rtx-box: #161817; --rtx-box2: #1f2a1c;
+}
+[data-md-color-scheme="default"] {
+  --md-default-bg-color: #EDEDE6;
+  --md-default-fg-color: #1A1C1B;
+  --md-default-fg-color--light: #3b3e3c;
+  --md-primary-fg-color: #0B0C0C;
+  --md-primary-bg-color: #F4F4EF;
+  --md-accent-fg-color: #3E4A38;
+  --md-typeset-a-color: #2f4a5a;
+  --md-code-bg-color: #e1e1d9;
+  --md-footer-bg-color: #0B0C0C;
+  --rtx-line: #1A1C1B; --rtx-soft: #5B7079; --rtx-accent: #3E4A38; --rtx-box: #F4F4EF; --rtx-box2: #dfe5da;
+}
+.md-header { border-bottom: 1px solid #2a2c2b; }
+.md-tabs { background: #0B0C0C; border-bottom: 1px solid #2a2c2b; }
+.md-header__title, .md-typeset h1, .md-typeset h2, .md-typeset h3 { font-family: var(--rtx-font-display); }
+.md-typeset h1 { text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: var(--md-default-fg-color); }
+.md-typeset h2 { font-weight: 700; letter-spacing: .02em; }
+.md-header__title { text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+.md-typeset a { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: .2em; }
+.md-typeset .rtx-lead { font-size: 1.15em; line-height: 1.55; }
+.md-typeset img, .md-typeset svg.rtx-diagram { border-radius: 6px; }
+.md-typeset figure figcaption { color: var(--md-default-fg-color--light); font-size: .8rem; }
+.md-typeset table:not([class]) th { font-family: var(--rtx-font-display); text-transform: uppercase; letter-spacing: .04em; font-size: .7rem; }
+
+/* Diagrams are inline SVG drawn with these classes, so they follow the colour scheme. */
+svg.rtx-diagram { width: 100%; height: auto; display: block; margin: 1.2em 0; font-family: "Manrope", system-ui, sans-serif; }
+svg.rtx-diagram .box { fill: var(--rtx-box); stroke: var(--rtx-line); stroke-width: 1.6; }
+svg.rtx-diagram .box2 { fill: var(--rtx-box2); stroke: var(--rtx-line); stroke-width: 1.6; }
+svg.rtx-diagram .core { fill: var(--rtx-box); stroke: var(--rtx-accent); stroke-width: 2.6; }
+svg.rtx-diagram .dash { fill: none; stroke: var(--rtx-soft); stroke-width: 1.2; stroke-dasharray: 5 4; }
+svg.rtx-diagram .wire { fill: none; stroke: var(--rtx-line); stroke-width: 1.6; }
+svg.rtx-diagram .wire2 { fill: none; stroke: var(--rtx-soft); stroke-width: 1.4; }
+svg.rtx-diagram .head { fill: var(--rtx-line); }
+svg.rtx-diagram .head2 { fill: var(--rtx-soft); }
+svg.rtx-diagram text { fill: var(--rtx-line); font-size: 13px; }
+svg.rtx-diagram text.t { font-family: "Jura", "Manrope", sans-serif; font-weight: 700; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; }
+svg.rtx-diagram text.s { fill: var(--rtx-soft); font-size: 11.5px; }
+svg.rtx-diagram text.a { fill: var(--rtx-accent); font-family: "IBM Plex Mono", monospace; font-size: 11.5px; }
+
+/* Cards on the first page. */
+.rtx-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .8rem; margin: 1em 0; }
+.rtx-cards > a { display: block; padding: .9rem 1rem; border: 1px solid var(--rtx-soft); border-radius: 6px; text-decoration: none !important; color: inherit !important; background: var(--rtx-box); }
+.rtx-cards > a:hover { border-color: var(--rtx-accent); }
+.rtx-cards b { display: block; font-family: var(--rtx-font-display); text-transform: uppercase; letter-spacing: .06em; margin-bottom: .25rem; }
+.rtx-cards span { font-size: .78rem; color: var(--md-default-fg-color--light); }
+kbd { font-family: "IBM Plex Mono", monospace; }

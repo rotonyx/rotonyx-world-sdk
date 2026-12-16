@@ -97,9 +97,9 @@ items and fields are skipped, so a newer program still draws on an older viewer 
 
 ## Examples
 
-- [22 · An instrument panel](../python/examples/22_canvas/README.md): dials, an attitude indicator, a turning
+- [22 · An instrument panel](https://github.com/rotonyx/rotonyx-world-sdk/tree/main/python/examples/22_canvas): dials, an attitude indicator, a turning
   heading rose, a picture — groups inside groups.
-- [11 · Drawing on the screen](../python/examples/11_hud/README.md): the first steps — text, bars, a graph.
+- [11 · Drawing on the screen](https://github.com/rotonyx/rotonyx-world-sdk/tree/main/python/examples/11_hud): the first steps — text, bars, a graph.
 - `python/rotonyx_osd`: a whole pilot's OSD (mode, battery, height, speed, satellites, home arrow, compass strip,
   horizon, blinking warnings) as about 200 lines of these items. The simulator bridges draw it; copy it and make it
   yours.

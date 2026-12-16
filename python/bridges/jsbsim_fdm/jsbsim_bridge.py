@@ -192,7 +192,7 @@ class Listener(threading.Thread):
                 data, _ = self.sock.recvfrom(2048)
             except socket.timeout:
                 continue
-            self.feed(data, time.monotonic())
+            self.feed(data, time.perf_counter())
 
     def state(self, at=None):
         """The state at a moment of this computer's clock (interpolated), or the newest sample; "t" is its time."""
@@ -203,7 +203,7 @@ class Listener(threading.Thread):
             p, q, s = self.pos.at(at), self.att.at(at), self.last
             return dict(s, t=at, lat=p[0], lon=p[1], alt=p[2], vel=p[3:6], quat=q, rpm=s["rpm"][0] if s["rpm"] else 0.0,
                         flap=s["left_flap"], throttle=None, fuel_kg=None, running=bool(s["rpm"] and s["rpm"][0] > 50),
-                        age=time.monotonic() - self.pos.t[-1])
+                        age=time.perf_counter() - self.pos.t[-1])
 
 
 def joints(s):
@@ -308,7 +308,7 @@ async def bridge(args, report=None):
                 s = flight.state()
                 stamp = epoch - flight._owed
             else:
-                s = listener.state(None if direct else time.monotonic() - args.delay) or s
+                s = listener.state(None if direct else time.perf_counter() - args.delay) or s
                 stamp = w.session_time(s["t"])
             n, e, d = place.ned(s["lat"], s["lon"], s["alt"])
             if flight is not None or s["t"] != last:
