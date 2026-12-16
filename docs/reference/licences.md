@@ -5,7 +5,7 @@
 | Part | Licence |
 |---|---|
 | Protocol, SDK (Python and C++), bridges, examples | Apache License 2.0 — [the repository](https://github.com/rotonyx/rotonyx-world-sdk) |
-| World server and viewer | Free to use; terms in `LICENSE.txt` of the release. Source not public |
+| World server and viewer | Free to use; [terms of use](terms.md) (`LICENSE.txt` of the release). Source not public |
 | Works of others inside the programs | `THIRD-PARTY.txt` and `licenses/` of the release |
 
 "Rotonyx" is a trademark; the Apache licence does not grant rights to it.

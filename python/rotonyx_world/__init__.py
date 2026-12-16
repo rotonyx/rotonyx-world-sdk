@@ -27,7 +27,7 @@ import zlib
 import websockets
 import websockets.exceptions  # not loaded by "import websockets" alone in new versions
 
-__version__ = "0.1.1"    # of this package (pip); VERSION below is the protocol's
+__version__ = "0.2.0"    # of this package (pip), = the world release it goes with; VERSION below is the protocol's
 
 PROTOCOL = "rotonyx/world"
 VERSION = 1
