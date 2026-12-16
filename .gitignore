@@ -5,3 +5,8 @@ __pycache__/
 dist/
 *.egg-info/
 site/
+
+# MkDocs build cache (privacy plugin downloads)
+.cache/
+# Notes for coding agents: kept locally, not published
+CLAUDE.md
