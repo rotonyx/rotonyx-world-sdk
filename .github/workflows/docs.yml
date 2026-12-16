@@ -1,21 +1,18 @@
-# The documentation site docs.rotonyx.com: MkDocs Material built from docs/ and published with GitHub Pages on every
-# push to main that touches the docs (and by hand).
+# The documentation site docs.rotonyx.com is built and published by Cloudflare Pages (project rotonyx-docs) on every
+# push to main: `pip install "mkdocs-material>=9.5,<10" && mkdocs build --strict`, output `site`. This workflow only
+# checks that the docs still build, so a broken link shows up on the pull request before it reaches main.
 name: Docs
 
 on:
   push:
     branches: [main]
     paths: ["docs/**", "mkdocs.yml", ".github/workflows/docs.yml"]
+  pull_request:
+    paths: ["docs/**", "mkdocs.yml", ".github/workflows/docs.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
   build:
@@ -30,16 +27,3 @@ jobs:
         run: |
           python -m pip install "mkdocs-material>=9.5,<10"
           mkdocs build --strict
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-24.04
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
