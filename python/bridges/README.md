@@ -15,7 +15,11 @@ The two MAVLink bridges share `mavlink_bridge.py`; all three share `bridge_commo
 OSD). `python/tests/bridges_test.py` tests all of it without any simulator.
 
 ```bash
-pip install websockets pymavlink jsbsim     # the last two only for the bridges that use them
+pip install "rotonyx-world[all]"            # the SDK, the bridges as commands, pymavlink and jsbsim
+rotonyx-px4-sih                             # or rotonyx-ardupilot-sitl, rotonyx-jsbsim; --help explains each
+
+pip install websockets pymavlink jsbsim     # or from a checkout: only what the bridge you run uses
+python3 px4_sih/px4_sih.py
 ```
 
 Licences of what you install: `pymavlink` is LGPL-3.0, `jsbsim` is LGPL-2.1-or-later (its aircraft data comes with

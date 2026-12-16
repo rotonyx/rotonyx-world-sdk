@@ -21,6 +21,11 @@ def start_hint(lat, lon, alt):
             f"param set SIH_LOC_H0 {alt:.1f}; then restart it)")
 
 
-if __name__ == "__main__":
+def cli():
+    """The command rotonyx-px4-sih of the installed package."""
     args = mavlink_bridge.arguments(__doc__, "udpin:0.0.0.0:14540").parse_args()
     mavlink_bridge.main(args, "PX4 SIH", start_hint)
+
+
+if __name__ == "__main__":
+    cli()

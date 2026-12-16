@@ -355,6 +355,11 @@ def arguments():
     return ap
 
 
+def cli():
+    """The command rotonyx-jsbsim of the installed package."""
+    args = arguments().parse_args()
+    run(lambda: bridge(args))
+
+
 if __name__ == "__main__":
-    _args = arguments().parse_args()
-    run(lambda: bridge(_args))
+    cli()

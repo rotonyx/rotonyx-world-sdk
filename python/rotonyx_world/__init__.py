@@ -26,6 +26,8 @@ import zlib
 
 import websockets
 
+__version__ = "0.1.0"    # of this package (pip); VERSION below is the protocol's
+
 PROTOCOL = "rotonyx/world"
 VERSION = 1
 POSE_MAGIC = 0x50575452

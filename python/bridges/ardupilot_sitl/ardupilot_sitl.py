@@ -75,7 +75,12 @@ def extra(ap):
     ap.add_argument("--demo-side", type=float, default=60.0, help="m")
 
 
-if __name__ == "__main__":
+def cli():
+    """The command rotonyx-ardupilot-sitl of the installed package."""
     args = mavlink_bridge.arguments(__doc__, "tcp:127.0.0.1:5760", extra).parse_args()
     mavlink_bridge.main(args, "ArduPilot SITL", start_hint,
                         make_demo(args.demo_height, args.demo_side) if args.demo else None)
+
+
+if __name__ == "__main__":
+    cli()

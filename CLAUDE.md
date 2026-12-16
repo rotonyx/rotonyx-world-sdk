@@ -24,6 +24,13 @@ Rules (user, 2026-12-09):
   new need becomes a general canvas item. Start small, grow when asked. Example 22 (`22_canvas`): a panel.
 - Everything here is product-facing and public: English, plain wording, no internal lesson numbers, no names of other
   products except as integration targets, no secrets or internal paths.
+- The pip package `rotonyx-world` (`pyproject.toml` at the root, setuptools, version = `rotonyx_world.__version__`):
+  modules `rotonyx_world`, `rotonyx_osd`, `rotonyx_bridges` (= the directory `python/bridges`) and the commands
+  `rotonyx-px4-sih`, `rotonyx-ardupilot-sitl`, `rotonyx-jsbsim` (each bridge file has `cli()`); extras `mavlink`,
+  `jsbsim`, `all`. The bridge files keep flat imports through their own `sys.path` lines, so they run both from a
+  checkout and installed — a new bridge file follows that and gets a row in `[project.scripts]`. Examples are not in
+  the package. CI builds the wheel, installs it into a clean environment and runs the commands; a tag `v*` builds and
+  publishes (`release.yml`; PyPI by trusted publishing, set up once on pypi.org by the owner).
 - A protocol change starts here: `docs/protocol.md`, the C++ library, the Python SDK and frozen tests
   (`cpp/tests/test_world_proto.cpp`) in one commit; additions stay compatible (new messages, optional fields), a break
   needs a new protocol version.

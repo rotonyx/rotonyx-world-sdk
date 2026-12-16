@@ -12,7 +12,7 @@ This repository is the open side of it:
 | `cpp/proto` | C++20 reference library of the protocol (`fdm_world_proto`, depends on nlohmann-json only) |
 | `cpp/ws` | A small WebSocket hub and client (`fdm_world_ws`, POSIX sockets, no other dependencies) |
 | `python/rotonyx_world` | Python SDK (asyncio) |
-| `python/examples` | 18 examples from a box to a car, a plane, a walking man and camera effects; each has its own README |
+| `python/examples` | 22 examples from a box to a car, a plane, a walking man and camera effects; each has its own README |
 | `python/bridges` | outside simulators as participants: PX4 SIH and ArduPilot SITL over MAVLink, JSBSim; each a small program with a README |
 | `python/tests/sdk_test.py` | SDK test against a world server without a window |
 
@@ -31,10 +31,20 @@ CMake project: `add_subdirectory(rotonyx-world-sdk)` and link `fdm_world_proto` 
 ## Python
 
 ```bash
-pip install websockets
+pip install rotonyx-world                 # the SDK (module rotonyx_world); needs only `websockets`
+pip install "rotonyx-world[all]"          # plus what the simulator bridges need (pymavlink, jsbsim)
+```
+
+The package also brings the bridge commands `rotonyx-px4-sih`, `rotonyx-ardupilot-sitl` and `rotonyx-jsbsim`
+(`python/bridges`). The examples are in this repository only; they run from a checkout with or without the package:
+
+```bash
 python3 python/examples/01_hello_box/hello_box.py            # with a viewer or a server running
 python3 python/tests/sdk_test.py --host-bin /path/to/rotonyx-world-server
 ```
+
+The package is described by `pyproject.toml` (version = `rotonyx_world.__version__`); a tag `v*` builds it and
+publishes it (`.github/workflows/release.yml`).
 
 ## Licence
 

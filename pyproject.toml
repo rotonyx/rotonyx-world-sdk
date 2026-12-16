@@ -1,0 +1,57 @@
+# The Python side of the SDK as one package: `pip install rotonyx-world` gives the modules rotonyx_world (the SDK),
+# rotonyx_osd (an OSD drawn on the world's canvas) and rotonyx_bridges (outside simulators as participants) and the
+# bridge commands below. The sources stay runnable from a checkout without installing anything.
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rotonyx-world"
+dynamic = ["version"]
+description = "Python SDK of Rotonyx World: join a shared 3D world on real terrain as a participant"
+readme = "python/README.md"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Rotonyx" }]
+keywords = ["simulation", "robotics", "drone", "world", "terrain", "PX4", "ArduPilot", "JSBSim"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = ["websockets>=12"]
+
+[project.optional-dependencies]
+mavlink = ["pymavlink>=2.4.40"]     # rotonyx-px4-sih, rotonyx-ardupilot-sitl
+jsbsim = ["jsbsim>=1.2"]            # rotonyx-jsbsim with the flight model inside the bridge
+all = ["pymavlink>=2.4.40", "jsbsim>=1.2"]
+
+[project.urls]
+Homepage = "https://github.com/rotonyx/rotonyx-world-sdk"
+Documentation = "https://github.com/rotonyx/rotonyx-world-sdk/blob/main/docs/protocol.md"
+
+[project.scripts]
+rotonyx-px4-sih = "rotonyx_bridges.px4_sih.px4_sih:cli"
+rotonyx-ardupilot-sitl = "rotonyx_bridges.ardupilot_sitl.ardupilot_sitl:cli"
+rotonyx-jsbsim = "rotonyx_bridges.jsbsim_fdm.jsbsim_bridge:cli"
+
+[tool.setuptools]
+packages = [
+    "rotonyx_world", "rotonyx_osd",
+    "rotonyx_bridges", "rotonyx_bridges.px4_sih", "rotonyx_bridges.ardupilot_sitl", "rotonyx_bridges.jsbsim_fdm",
+]
+
+[tool.setuptools.package-dir]
+rotonyx_world = "python/rotonyx_world"
+rotonyx_osd = "python/rotonyx_osd"
+rotonyx_bridges = "python/bridges"
+
+[tool.setuptools.package-data]
+rotonyx_bridges = ["README.md", "*/README.md", "*/*.xml"]
+
+[tool.setuptools.dynamic]
+version = { attr = "rotonyx_world.__version__" }
