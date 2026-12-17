@@ -64,3 +64,12 @@ Contact: https://github.com/rotonyx/rotonyx-world-sdk/issues
 
 Copyright (c) 2026 Rotonyx. All rights reserved.
 ```
+
+## What our servers count
+
+Downloads from `data.rotonyx.com` (the program archives and the world data) are counted to see how many people use
+Rotonyx World and from which countries. For each download we keep only what was downloaded, the country (from the
+network, not from you), the kind of program that asked (the viewer, a browser, a download tool), the operating system
+named by it, and the size. We do not keep IP addresses, set no cookies and send nothing from the programs themselves:
+the viewer only reads the world catalog when it starts, which we count as one start. The counts are kept for three
+months. The documentation and the websites use Cloudflare Web Analytics, which sets no cookies either.
