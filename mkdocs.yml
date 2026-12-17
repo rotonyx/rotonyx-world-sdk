@@ -9,6 +9,7 @@ repo_name: rotonyx/rotonyx-world-sdk
 edit_uri: ""
 copyright: "Rotonyx is a trademark. Map data © OpenStreetMap contributors and others: see Data and licences."
 docs_dir: docs
+hooks: [hooks/clean_urls.py]   # canonical links and the sitemap without .html (Cloudflare Pages' final addresses)
 use_directory_urls: false       # every link names its .html file: old links (data.rotonyx.com/docs/…) keep their shape
 exclude_docs: |
   overrides/
