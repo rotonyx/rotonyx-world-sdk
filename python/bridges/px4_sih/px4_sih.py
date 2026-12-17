@@ -6,7 +6,7 @@
 
 The firmware simulates the aircraft inside itself and reports the simulation truth as HIL_STATE_QUATERNION and its
 motor outputs as HIL_ACTUATOR_CONTROLS; this bridge asks for both on PX4's API link (UDP 14540) and moves a world
-entity. README.md has the details.
+entity. Details: https://docs.rotonyx.com/components/bridge-px4-sih
 """
 import os
 import sys

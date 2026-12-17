@@ -14,7 +14,7 @@ as its terrain. Keys in the viewer (while you look at the aircraft):
     G              flaps, one notch more (after full: up)        B   wheel brakes on/off
     R              start over
 
-README.md has the details.
+Details: https://docs.rotonyx.com/components/bridge-jsbsim
 """
 import argparse
 import asyncio
@@ -345,8 +345,8 @@ def arguments():
     ap.add_argument("--heading", type=float, default=None, help="degrees (default: the spawn point's)")
     ap.add_argument("--listen", type=int, default=0, metavar="PORT",
                     help="do not run JSBSim here: take native FDM packets (version 24) on this UDP port")
-    ap.add_argument("--origin", choices=["auto", "geo", "start"], default="auto", help="with --listen: see the README")
-    ap.add_argument("--ground", choices=["snap", "msl"], default="snap", help="with --listen: see the README")
+    ap.add_argument("--origin", choices=["auto", "geo", "start"], default="auto", help="with --listen: see the docs")
+    ap.add_argument("--ground", choices=["snap", "msl"], default="snap", help="with --listen: see the docs")
     ap.add_argument("--delay", type=float, default=0.0, metavar="S",
                     help="with --listen: send 60 poses a second interpolated this far behind the stream, instead of "
                          "passing each packet on with its own time")

@@ -63,7 +63,11 @@ nav:
       - World server: components/server.md
       - Viewer: components/viewer.md
       - SDK: components/sdk.md
-      - Bridges: components/bridges.md
+      - Bridges:
+          - Overview: components/bridges.md
+          - PX4 SIH: components/bridge-px4-sih.md
+          - ArduPilot SITL: components/bridge-ardupilot-sitl.md
+          - JSBSim: components/bridge-jsbsim.md
       - World data: components/world-data.md
   - Quick start: quickstart.md
   - SDK guide:

@@ -8,7 +8,7 @@
 The firmware simulates the aircraft inside itself and reports the simulation truth as SIM_STATE and its outputs as
 SERVO_OUTPUT_RAW; this bridge asks for both on the firmware's first serial port (TCP 5760: a SITL firmware waits for
 a connection there before it starts; --connect tcp:127.0.0.1:5762 if a ground station has it) and moves a world
-entity. README.md has the details.
+entity. Details: https://docs.rotonyx.com/components/bridge-ardupilot-sitl
 """
 import math
 import os
