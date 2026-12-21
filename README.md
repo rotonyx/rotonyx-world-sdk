@@ -21,10 +21,10 @@ public.
 
 - **Website:** https://world.rotonyx.com/ — what it is, pictures, downloads.
 - **Documentation:** https://docs.rotonyx.com/ — overview, quick start, SDK guide, reference.
-- **Download** (version 0.2.0, about 270 MB each, checksums in
+- **Download** (version 0.2.1, about 270 MB each, checksums in
   [SHA256SUMS](https://data.rotonyx.com/releases/SHA256SUMS)):
-  [Linux x86_64](https://data.rotonyx.com/releases/rotonyx-world-0.2.0-linux-x86_64.tar.gz),
-  [Windows x86_64](https://data.rotonyx.com/releases/rotonyx-world-0.2.0-windows-x86_64.zip). Free to use under the
+  [Linux x86_64](https://data.rotonyx.com/releases/rotonyx-world-0.2.1-linux-x86_64.tar.gz),
+  [Windows x86_64](https://data.rotonyx.com/releases/rotonyx-world-0.2.1-windows-x86_64.zip). Free to use under the
   [terms of use](https://docs.rotonyx.com/reference/terms.html); the SDK version 0.2.0 goes with it.
 
 ## Build the C++ part

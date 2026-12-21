@@ -7,9 +7,9 @@ From nothing to your own object in a real place, in about five minutes.
 === "Linux"
 
     ```bash
-    curl -LO https://data.rotonyx.com/releases/rotonyx-world-0.2.0-linux-x86_64.tar.gz
-    tar xzf rotonyx-world-0.2.0-linux-x86_64.tar.gz
-    cd rotonyx-world-0.2.0-linux-x86_64
+    curl -LO https://data.rotonyx.com/releases/rotonyx-world-0.2.1-linux-x86_64.tar.gz
+    tar xzf rotonyx-world-0.2.1-linux-x86_64.tar.gz
+    cd rotonyx-world-0.2.1-linux-x86_64
     ./rotonyx-viewer
     ```
 
@@ -18,7 +18,7 @@ From nothing to your own object in a real place, in about five minutes.
 === "Windows"
 
     Download
-    [rotonyx-world-0.2.0-windows-x86_64.zip](https://data.rotonyx.com/releases/rotonyx-world-0.2.0-windows-x86_64.zip),
+    [rotonyx-world-0.2.1-windows-x86_64.zip](https://data.rotonyx.com/releases/rotonyx-world-0.2.1-windows-x86_64.zip),
     unpack it and start `rotonyx-viewer.exe`.
 
     Windows 10 or 11 and a graphics card with Vulkan. The programs are not signed yet: Windows may show "unknown
