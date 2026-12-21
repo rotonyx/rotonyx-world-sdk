@@ -71,5 +71,6 @@ Downloads from `data.rotonyx.com` (the program archives and the world data) are 
 Rotonyx World and from which countries. For each download we keep only what was downloaded, the country (from the
 network, not from you), the kind of program that asked (the viewer, a browser, a download tool), the operating system
 named by it, and the size. We do not keep IP addresses, set no cookies and send nothing from the programs themselves:
-the viewer only reads the world catalog when it starts, which we count as one start. The counts are kept for three
-months. The documentation and the websites use Cloudflare Web Analytics, which sets no cookies either.
+when it starts, the viewer only reads the world catalog and, in versions after 0.2.0, a small file that says whether a
+newer version is out (the request names the program's version and system; the setting "Tell me when a new version is
+out" switches it off). We count such a read as one start. The counts are kept for three months. The documentation and the websites use Cloudflare Web Analytics, which sets no cookies either.

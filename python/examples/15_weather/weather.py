@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Session weather: read it, change it, watch it change. Everyone in the session gets the same weather: physics
-participants (a Rotonyx engine flying a drone here) take the wind and the air, viewers and scripts see it too.
+participants (Rotonyx Physics flying a drone here) take the wind and the air, viewers and scripts see it too.
 
     python3 weather.py                         # print the weather and every change
     python3 weather.py --wind 8 --from 270     # set the mean wind at 10 m: 8 m/s from the west

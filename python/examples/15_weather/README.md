@@ -1,7 +1,7 @@
 # 15 · Session weather
 
 Read the session weather, change it and watch the changes. Everyone in a session gets the same
-weather: physics participants (a Rotonyx engine flying a drone in this world) take the wind and the air from it;
+weather: physics participants (Rotonyx Physics flying a drone in this world) take the wind and the air from it;
 viewers and scripts see it too. Each physics participant makes its own turbulence from the level.
 
 - `w.session["weather"]`: `qnh_hpa`, `temperature_c`, `wind_mps` (mean wind at 10 m), `wind_from_deg`, `turbulence`.
