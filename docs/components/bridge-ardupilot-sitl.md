@@ -1,7 +1,15 @@
+---
+title: ArduPilot SITL in a real-terrain 3D world
+description: "Show an ArduPilot SITL aircraft in Rotonyx World: real terrain, buildings and trees around it, an FPV camera and an on-screen display."
+---
 # ArduPilot SITL
 
 ArduPilot's SITL build flies the aircraft with physics built into the same program (`--model quad`, `plane`, …).
 The bridge shows that aircraft in a Rotonyx world, and can even fly it for you.
+
+For a multicopter you can also replace ArduPilot's built-in physics: [Rotonyx Physics](https://rotonyx.com/physics)
+is a multirotor flight dynamics model that works with ArduPilot SITL as its external physics and flies in the same
+world.
 
 ## Run it
 

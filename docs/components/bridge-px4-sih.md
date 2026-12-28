@@ -1,3 +1,7 @@
+---
+title: PX4 SIH in a real-terrain 3D world
+description: "Show a PX4 SIH simulation in Rotonyx World: real terrain, buildings and trees around it, an FPV camera and an on-screen display."
+---
 # PX4 SIH
 
 PX4 can simulate the aircraft inside the firmware itself (SIH, "simulation in hardware"): no Gazebo, no other

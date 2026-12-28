@@ -14,7 +14,7 @@ requires-python = ">=3.9"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Rotonyx" }]
-keywords = ["simulation", "robotics", "drone", "world", "terrain", "PX4", "ArduPilot", "JSBSim"]
+keywords = ["simulation", "robotics", "drone", "uav", "quadcopter", "multirotor", "sitl", "simulator", "world", "terrain", "PX4", "ArduPilot", "JSBSim"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
@@ -31,8 +31,10 @@ jsbsim = ["jsbsim>=1.2"]            # rotonyx-jsbsim with the flight model insid
 all = ["pymavlink>=2.4.40", "jsbsim>=1.2"]
 
 [project.urls]
-Homepage = "https://github.com/rotonyx/rotonyx-world-sdk"
-Documentation = "https://github.com/rotonyx/rotonyx-world-sdk/blob/main/docs/protocol.md"
+Homepage = "https://world.rotonyx.com/"
+Documentation = "https://docs.rotonyx.com/"
+Repository = "https://github.com/rotonyx/rotonyx-world-sdk"
+Issues = "https://github.com/rotonyx/rotonyx-world-sdk/issues"
 
 [project.scripts]
 rotonyx-px4-sih = "rotonyx_bridges.px4_sih.px4_sih:cli"

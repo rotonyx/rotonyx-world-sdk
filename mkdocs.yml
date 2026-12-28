@@ -2,7 +2,7 @@
 # in the SDK):  pip install "mkdocs-material>=9.5,<10"  &&  mkdocs serve   |   mkdocs build -> site/
 # Brand: colours and fonts follow the Rotonyx brand tokens (docs/assets/rotonyx.css).
 site_name: Rotonyx World
-site_description: A shared 3D world on real terrain for simulators, scripts and flight controllers
+site_description: "Rotonyx World: a shared 3D simulation world on real terrain for drone and robot simulators, scripts and flight-controller SITL (PX4, ArduPilot, JSBSim). Open protocol, Python and C++ SDK."
 site_url: https://docs.rotonyx.com/
 repo_url: https://github.com/rotonyx/rotonyx-world-sdk
 repo_name: rotonyx/rotonyx-world-sdk

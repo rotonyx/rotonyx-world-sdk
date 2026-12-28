@@ -21,6 +21,8 @@ public.
 
 - **Website:** https://world.rotonyx.com/ — what it is, pictures, downloads.
 - **Documentation:** https://docs.rotonyx.com/ — overview, quick start, SDK guide, reference.
+- **Rotonyx Physics:** https://rotonyx.com/physics — a multirotor flight dynamics model built from the drone's real
+  parts (works with Betaflight and ArduPilot SITL); it flies in this world. A separate program, free for personal use.
 - **Download** (version 0.2.1, about 270 MB each, checksums in
   [SHA256SUMS](https://data.rotonyx.com/releases/SHA256SUMS)):
   [Linux x86_64](https://data.rotonyx.com/releases/rotonyx-world-0.2.1-linux-x86_64.tar.gz),
